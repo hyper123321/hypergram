@@ -1,9 +1,8 @@
 // create_post_view.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '/services/localization/stringextensions.dart';
+import '/services/localization/applocalizations.dart'; // Import AppLocalizations
 import '/post/controllers/create_post_controller.dart';
-// import 'create_post_model.dart'; // (Không cần import trực tiếp nếu dùng qua controller)
 
 class CreatePostPage extends StatelessWidget {
   const CreatePostPage({Key? key}) : super(key: key);
@@ -33,6 +32,7 @@ class _CreatePostView extends StatelessWidget {
     final controllerRead = context.read<CreatePostController>();
     final model = controller.model;
 
+    final localizations = AppLocalizations.of(context); // Lấy localizations
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05);
     final colorScheme = Theme.of(context).colorScheme;
@@ -43,7 +43,7 @@ class _CreatePostView extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('createPost'.tr(context), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18.0)),
+        title: Text(localizations.translate('createPost'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18.0)),
         centerTitle: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 1.0,
@@ -55,7 +55,7 @@ class _CreatePostView extends StatelessWidget {
             icon: model.isPosting || model.isCompressing
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey))
                 : Icon(Icons.send, color: canPost ? colorScheme.primary : Colors.grey),
-            tooltip: 'post'.tr(context),
+            tooltip: localizations.translate('post'),
           ),
         ],
       ),
@@ -77,7 +77,7 @@ class _CreatePostView extends StatelessWidget {
                     controller: controller.textController,
                     enabled: !model.isPosting && !model.isCompressing,
                     decoration: InputDecoration(
-                      hintText: 'postHint'.tr(context),
+                      hintText: localizations.translate('postHint'),
                       border: InputBorder.none,
                       counterText: '',
                     ),
@@ -90,7 +90,7 @@ class _CreatePostView extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      '${model.charCount} ${'characters'.tr(context)}',
+                      '${model.charCount} ${localizations.translate('characters')}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -187,7 +187,7 @@ class _CreatePostView extends StatelessWidget {
                     onTap: (model.isPosting || model.isCompressing)
                         ? null
                         : () => _showPrivacySheet(context, controllerRead),
-                    title: Text('postStatus'.tr(context), style: const TextStyle(fontWeight: FontWeight.w500)),
+                    title: Text(localizations.translate('postStatus'), style: const TextStyle(fontWeight: FontWeight.w500)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -198,7 +198,7 @@ class _CreatePostView extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          privacyOptions[model.selectedPrivacy]!['key']!.tr(context), // Dịch key
+                          localizations.translate(privacyOptions[model.selectedPrivacy]!['key']),
                           style: TextStyle(color: colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(width: 8),
@@ -271,10 +271,10 @@ class _CreatePostView extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildToolButton(context, Icons.photo_library_outlined, 'addPhoto', controllerRead.pickImages, model),
-                _buildToolButton(context, Icons.location_on_outlined, 'addLocation', () => controllerRead.openLocationPicker(context), model),
-                _buildToolButton(context, Icons.alternate_email_outlined, 'tagFriends', () => controllerRead.openTagFriends(context), model),
-                _buildToolButton(context, Icons.emoji_emotions_outlined, 'feelings', () => _showEmojiPicker(context, controllerRead), model),
+                _buildToolButton(context, Icons.photo_library_outlined, 'addPhoto', controllerRead.pickImages, model, localizations),
+                _buildToolButton(context, Icons.location_on_outlined, 'addLocation', () => controllerRead.openLocationPicker(context), model, localizations),
+                _buildToolButton(context, Icons.alternate_email_outlined, 'tagFriends', () => controllerRead.openTagFriends(context), model, localizations),
+                _buildToolButton(context, Icons.emoji_emotions_outlined, 'feelings', () => _showEmojiPicker(context, controllerRead), model, localizations),
               ],
             ),
           )
@@ -285,16 +285,18 @@ class _CreatePostView extends StatelessWidget {
 
   // --- UI HELPERS ---
 
-  Widget _buildToolButton(BuildContext context, IconData icon, String tooltipKey, VoidCallback onTap, dynamic model) {
+  Widget _buildToolButton(BuildContext context, IconData icon, String tooltipKey, VoidCallback onTap, dynamic model, AppLocalizations localizations) {
     final bool disabled = model.isPosting || model.isCompressing;
     return IconButton(
       onPressed: disabled ? null : onTap,
       icon: Icon(icon, color: disabled ? Colors.grey : Theme.of(context).colorScheme.primary),
-      tooltip: tooltipKey.tr(context),
+      tooltip: localizations.translate(tooltipKey),
     );
   }
 
   void _showPrivacySheet(BuildContext context, CreatePostController controller) {
+    final localizations = AppLocalizations.of(context);
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -311,14 +313,15 @@ class _CreatePostView extends StatelessWidget {
               children: [
                 Container(width: 40, height: 4, color: Colors.grey.shade400),
                 const SizedBox(height: 16),
-                Text('selectPostStatus'.tr(context), style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                Text(localizations.translate('selectPostStatus'), style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 ...privacyOptions.entries.map((entry) {
                   final key = entry.key;
                   final data = entry.value;
                   return ListTile(
                     leading: Icon(data['icon'], color: data['color']),
-                    title: Text(data['key']!.toString().tr(context)), // Dịch key
+                    // SỬA LỖI: Dùng localizations.translate thay vì .tr(context)
+                    title: Text(localizations.translate(data['key'])),
                     trailing: controller.model.selectedPrivacy == key ? const Icon(Icons.check, color: Colors.blue) : null,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                     onTap: () {

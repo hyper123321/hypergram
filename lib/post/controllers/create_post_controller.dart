@@ -11,9 +11,9 @@ import 'package:hypergram/services/utils/toastutil.dart';
 import 'package:hypergram/services/localization/stringextensions.dart';
 
 // Import các trang con
-import '/post/selectfollow.dart';
-import '/post/addlocation.dart';
-import '/post/tagfriends.dart';
+import '/post/views/select_follow_view.dart';
+import '/post/views/add_location_view.dart';
+import '/post/views/tag_friends_view.dart';
 
 import '/post/models/create_post_model.dart';
 

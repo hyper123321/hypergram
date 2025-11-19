@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '/post/detailspost.dart';
-import '/post/mediaview.dart';
-import '/post/commentwindows.dart';
-import '/post/commenttile.dart';
-import '/post/postfunction.dart';
+
+// --- SỬA IMPORT ---
+import '/post/controllers/post_functions_controller.dart'; // Đổi từ postfunction.dart
+// -----------------
+
+import '/post/views/detail_post_view.dart';
+import '/post/views/media_view_page.dart';
+import '/post/views/comment_input_view.dart';
+import '/post/views/comment_tile_view.dart';
 
 import 'package:hypergram/services/localization/applocalizations.dart';
 import 'package:hypergram/services/localization/stringextensions.dart';
@@ -210,10 +214,6 @@ class _PostItemState extends State<PostItem> {
 
   // Hàm hiển thị Option Sheet
   void _showPostOptionsSheet() {
-    // Sử dụng PostFunctions helper có sẵn của bạn
-    // Chúng ta cần tái cấu trúc logic hiển thị sheet này một chút để nó nằm trong view
-    // Nhưng để giữ tính tương thích với 'postfunction.dart', ta gọi các hàm static đó
-
     final currentUser = FirebaseAuth.instance.currentUser;
     final bool isOwner = (currentUser?.uid == _post.userId);
     final isLightMode = Theme.of(context).brightness == Brightness.light;
@@ -241,21 +241,34 @@ class _PostItemState extends State<PostItem> {
               const SizedBox(height: 16),
 
               if (isOwner) ...[
-                _buildOptionItem(icon: Icons.edit_outlined, text: "Chỉnh sửa bài viết", onTap: () => PostFunctions.editPost(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
-                _buildOptionItem(icon: Icons.privacy_tip_outlined, text: "Thay đổi trạng thái", onTap: () => PostFunctions.changeStatus(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                // SỬA: PostFunctionsController.editPost
+                _buildOptionItem(icon: Icons.edit_outlined, text: "Chỉnh sửa bài viết",
+                    onTap: () => PostFunctionsController.editPost(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                // SỬA: PostFunctionsController.changeStatus
+                _buildOptionItem(icon: Icons.privacy_tip_outlined, text: "Thay đổi trạng thái",
+                    onTap: () => PostFunctionsController.changeStatus(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
               ],
 
               if (currentUser != null)
-                _buildOptionItem(icon: Icons.bookmark_border_outlined, text: "Lưu bài viết", onTap: () => PostFunctions.savePost(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+              // SỬA: PostFunctionsController.savePost
+                _buildOptionItem(icon: Icons.bookmark_border_outlined, text: "Lưu bài viết",
+                    onTap: () => PostFunctionsController.savePost(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (_post.content.isNotEmpty)
-                _buildOptionItem(icon: Icons.copy_outlined, text: "Sao chép văn bản", onTap: () => PostFunctions.copyText(context, _post.content), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+              // SỬA: PostFunctionsController.copyText
+                _buildOptionItem(icon: Icons.copy_outlined, text: "Sao chép văn bản",
+                    onTap: () => PostFunctionsController.copyText(context, _post.content), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (_post.imageUrls.isNotEmpty)
-                _buildOptionItem(icon: Icons.download_outlined, text: "Tải xuống hình ảnh", onTap: () => PostFunctions.downloadImage(context, _post.imageUrls), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+              // SỬA: PostFunctionsController.downloadImage
+                _buildOptionItem(icon: Icons.download_outlined, text: "Tải xuống hình ảnh",
+                    onTap: () => PostFunctionsController.downloadImage(context, _post.imageUrls), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (isOwner)
-                _buildOptionItem(icon: Icons.delete_outline, text: "Xóa bài viết", onTap: () => PostFunctions.deletePost(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme, textColor: Colors.redAccent, iconColor: Colors.redAccent),
+                _buildOptionItem(icon: Icons.delete_outline, text: "Xóa bài viết",
+                    // SỬA: PostFunctionsController.handleDelete
+                    onTap: () => PostFunctionsController.handleDelete(context, _post.id),
+                    bgColor: itemBackgroundColor, colorScheme: colorScheme, textColor: Colors.redAccent, iconColor: Colors.redAccent),
             ],
           ),
         );
