@@ -1,86 +1,102 @@
 // launcher/launcher_controller.dart
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
-import '/launcher/models/launcher_model.dart'; // Import model
+import '/launcher/models/launcher_model.dart';
 
-// --- KHỞI TẠO FCM & LOCAL NOTIFICATIONS ---
+// Khởi tạo plugin Local Notification
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
 FlutterLocalNotificationsPlugin();
 
+// Định nghĩa kênh thông báo (Quan trọng cho Android)
 const AndroidNotificationChannel channel = AndroidNotificationChannel(
-  'high_importance_channel',
-  'High Importance Notifications',
-  description: 'This channel is used for important notifications.',
-  importance: Importance.max,
+  'high_importance_channel', // ID này phải trùng với code gửi bên FollowController
+  'Thông báo quan trọng', // Tên hiển thị trong cài đặt
+  description: 'Kênh này dùng cho các thông báo tương tác',
+  importance: Importance.max, // Mức độ quan trọng cao nhất để "nổi" lên
   playSound: true,
 );
 
-// HÀM XỬ LÝ BACKGROUND (BẮT BUỘC LÀ TOP-LEVEL)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Không cần gọi Firebase.initializeApp ở đây nữa vì nó đã được gọi trong main()
-  print('Handling a background message ${message.messageId}');
+  print('Nhận thông báo chạy nền: ${message.messageId}');
 }
-// --- KẾT THÚC KHỞI TẠO FCM ---
 
 class LauncherController with ChangeNotifier {
   Locale? _locale;
   Locale? get locale => _locale;
 
-  // 1. HÀM KHỞI TẠO TỔNG (Được gọi từ main.dart)
   static Future<bool> initializeAppServices() async {
-    // Lấy SharedPreferences
     final prefs = await SharedPreferences.getInstance();
-
-    // Khởi tạo tất cả dịch vụ thông báo
     await _initializeNotifications();
-
-    // Kiểm tra onboarding
     final bool hasSeenOnboarding = prefs.getBool(ONBOARDING_KEY) ?? false;
     return hasSeenOnboarding;
   }
 
-  // 2. LOGIC KHỞI TẠO NOTIFICATION
   static Future<void> _initializeNotifications() async {
     FirebaseMessaging messaging = FirebaseMessaging.instance;
 
-    // Yêu cầu quyền
-    await messaging.requestPermission(
+    // 1. Xin quyền (Bắt buộc cho iOS và Android 13+)
+    NotificationSettings settings = await messaging.requestPermission(
       alert: true,
       badge: true,
       sound: true,
+      provisional: false,
     );
+    print('Quyền thông báo: ${settings.authorizationStatus}');
 
-    // Lấy FCM token
+    // 2. Lấy Token và lưu Firestore
     try {
-      String? token = await FirebaseMessaging.instance.getToken();
-      print("FCM Token: $token");
+      String? token = await messaging.getToken();
+      print("FCM Token của máy này: $token");
+
+      User? currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null && token != null) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(currentUser.uid)
+            .update({'fcmToken': token});
+        print("--> Đã cập nhật FCM Token lên Firestore");
+      }
     } catch (e) {
-      print("Lỗi lấy FCM token: $e");
+      print("Lỗi lưu FCM token: $e");
     }
 
-    // Tạo kênh thông báo cho Android
+    // 3. Cấu hình hiển thị khi App đang mở (Foreground) - QUAN TRỌNG
+    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+      alert: true, // Hiện thông báo
+      badge: true,
+      sound: true, // Phát âm thanh
+    );
+
+    // 4. Cấu hình Local Notification (Để hiển thị UI custom nếu cần)
+    const AndroidInitializationSettings initializationSettingsAndroid =
+    AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    final InitializationSettings initializationSettings = InitializationSettings(
+      android: initializationSettingsAndroid,
+    );
+
+    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+
+    // Tạo kênh
     await flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(channel);
 
-    // Cấu hình hiển thị thông báo khi ứng dụng đang mở (foreground)
-    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    // Lắng nghe thông báo khi đang ở foreground
+    // 5. Lắng nghe tin nhắn khi App đang mở
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('Got a message whilst in the foreground!');
+      print('--> Nhận tin nhắn Foreground: ${message.notification?.title}');
+
       RemoteNotification? notification = message.notification;
       AndroidNotification? android = message.notification?.android;
 
+      // Nếu có thông báo, hiện nó lên bằng Local Notification
       if (notification != null && android != null) {
         flutterLocalNotificationsPlugin.show(
             notification.hashCode,
@@ -92,31 +108,30 @@ class LauncherController with ChangeNotifier {
                 channel.name,
                 channelDescription: channel.description,
                 icon: '@mipmap/ic_launcher',
+                importance: Importance.max,
+                priority: Priority.high,
+                playSound: true,
               ),
             ));
       }
     });
   }
 
-  // 3. LOGIC XỬ LÝ KHI USER NHẤN VÀO THÔNG BÁO
   Future<void> setupInteractedMessage() async {
-    // Xử lý khi app mở từ thông báo (lúc app đang tắt)
+    // Xử lý khi click vào thông báo lúc app tắt
     RemoteMessage? initialMessage =
     await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) {
       _handleMessage(initialMessage);
     }
-
-    // Xử lý khi app mở từ thông báo (lúc app đang ở background)
+    // Xử lý khi click vào thông báo lúc app chạy nền
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessage);
   }
 
   void _handleMessage(RemoteMessage message) {
-    // TODO: Thêm logic điều hướng tại đây
-    print("User tapped on notification: ${message.data}");
+    print("User ấn vào thông báo: ${message.data}");
   }
 
-  // 4. LOGIC QUẢN LÝ NGÔN NGỮ (LOCALE)
   Future<void> loadLocale() async {
     final prefs = await SharedPreferences.getInstance();
     final localeCode = prefs.getString(LOCALE_KEY);
@@ -128,9 +143,7 @@ class LauncherController with ChangeNotifier {
 
   Future<void> setLocale(Locale? newLocale) async {
     _locale = newLocale;
-    notifyListeners(); // Cập nhật UI
-
-    // Lưu vào bộ nhớ
+    notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     if (newLocale == null) {
       await prefs.remove(LOCALE_KEY);
@@ -139,9 +152,7 @@ class LauncherController with ChangeNotifier {
     }
   }
 
-  // Hàm static để các widget con có thể gọi
   static void setLocaleForContext(BuildContext context, Locale? newLocale) {
-    // Lấy controller từ Provider và gọi hàm setLocale
     context.read<LauncherController>().setLocale(newLocale);
   }
 }

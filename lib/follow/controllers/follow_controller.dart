@@ -88,29 +88,38 @@ class FollowController {
     }
   }
 
-  // 2. Hàm gửi Push qua API V1
+  // 2. Hàm gửi Push qua API V1 (CÓ LOG CHI TIẾT)
   Future<void> _sendPushNotification(String targetUserId, String title, String body) async {
+    print("--- BẮT ĐẦU GỬI PUSH V1 ---");
     try {
-      // Lấy Token thiết bị của người nhận
+      // 1. Lấy Token
       final userDoc = await FirebaseFirestore.instance.collection('users').doc(targetUserId).get();
-      if (!userDoc.exists) return;
-
-      final String? receiverToken = userDoc.data()?['fcmToken'];
-      if (receiverToken == null || receiverToken.isEmpty) {
-        print("Người nhận chưa có FCM Token (chưa online).");
+      if (!userDoc.exists) {
+        print("LỖI: Không tìm thấy user trên Firestore");
         return;
       }
 
-      // Lấy Access Token bảo mật
-      final String? accessToken = await _getAccessToken();
-      if (accessToken == null) return;
+      final String? receiverToken = userDoc.data()?['fcmToken'];
+      if (receiverToken == null || receiverToken.isEmpty) {
+        print("LỖI: User này chưa có FCM Token (chưa đăng nhập bản mới)");
+        return;
+      }
+      print("Target Token: $receiverToken");
 
-      // Gửi Request chuẩn V1
+      // 2. Lấy Access Token
+      final String? accessToken = await _getAccessToken();
+      if (accessToken == null) {
+        print("LỖI: Không lấy được Access Token từ file JSON");
+        return;
+      }
+      print("Đã lấy Access Token thành công");
+
+      // 3. Gửi Request
       final response = await http.post(
         Uri.parse('https://fcm.googleapis.com/v1/projects/$_projectId/messages:send'),
         headers: <String, String>{
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken', // Dùng Bearer Token thay vì Key
+          'Authorization': 'Bearer $accessToken',
         },
         body: jsonEncode(
           <String, dynamic>{
@@ -124,20 +133,35 @@ class FollowController {
                 'click_action': 'FLUTTER_NOTIFICATION_CLICK',
                 'type': 'follow',
               },
+              // Cấu hình cho Android để đảm bảo hiện thông báo
+              'android': {
+                'priority': 'high',
+                'notification': {
+                  'channel_id': 'high_importance_channel', // Trùng với LauncherController
+                  'sound': 'default',
+                  'default_sound': true,
+                  'default_vibrate_timings': true,
+                  'default_light_settings': true,
+                }
+              }
             }
           },
         ),
       );
 
+      print("Response Status: ${response.statusCode}");
+      print("Response Body: ${response.body}");
+
       if (response.statusCode == 200) {
-        print("Đã gửi Push Notification V1 thành công!");
+        print("✅ GỬI THÔNG BÁO THÀNH CÔNG!");
       } else {
-        print("Lỗi gửi Push V1: ${response.statusCode} - ${response.body}");
+        print("❌ GỬI THẤT BẠI. Kiểm tra lại Project ID hoặc quyền Service Account.");
       }
 
     } catch (e) {
-      print("Lỗi ngoại lệ khi gửi Push: $e");
+      print("❌ LỖI NGOẠI LỆ KHI GỬI PUSH: $e");
     }
+    print("------------------------------");
   }
 
   // 3. Hàm tổng hợp: Lưu Firestore + Gửi Push
