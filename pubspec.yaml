@@ -70,6 +70,8 @@ dependencies:
   #màu động
   animate_gradient: ^0.0.4
 
+  googleapis_auth: ^1.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -96,6 +98,7 @@ flutter:
   assets:
     - lib/assets/images/
     - lib/services/localization/languagepack/
+    - lib/services/service_account.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

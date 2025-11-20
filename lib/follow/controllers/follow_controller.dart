@@ -1,15 +1,24 @@
 // follow_controller.dart
+import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle; // Đọc file assets
+import 'package:http/http.dart' as http;
+import 'package:googleapis_auth/auth_io.dart'; // Tạo token bảo mật
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '/services/localization/applocalizations.dart';
 import '/services/utils/toastutil.dart';
-import '/user/views/login_view.dart'; // Đường dẫn tới Login View mới
+import '/user/views/login_view.dart';
 import '/user/views/register_view.dart';
 
-
 class FollowController {
-  // 1. QUẢN LÝ AUTH & USER HIỆN TẠI
+
+  // --- QUAN TRỌNG: ĐIỀN PROJECT ID CỦA BẠN VÀO ĐÂY ---
+  // Lấy Project ID tại: Firebase Console -> Project Settings -> General -> Project ID
+  // Ví dụ: "hypergram-141104" (Dựa theo log bạn gửi lúc nãy)
+  static const String _projectId = "hypergram-141104";
+  // ----------------------------------------------------
+
   String? get currentUserId => FirebaseAuth.instance.currentUser?.uid;
   String? get currentUserEmail => FirebaseAuth.instance.currentUser?.email;
 
@@ -27,7 +36,7 @@ class FollowController {
     }
   }
 
-  // 2. CÁC STREAMS DỮ LIỆU
+  // --- CÁC STREAMS (KHÔNG ĐỔI) ---
   Stream<DocumentSnapshot>? getCurrentUserStream() {
     if (currentUserId == null) return null;
     return FirebaseFirestore.instance.collection('users').doc(currentUserId).snapshots();
@@ -60,10 +69,82 @@ class FollowController {
     return FirebaseFirestore.instance.collection('users').snapshots();
   }
 
-  // 3. CÁC HÀNH ĐỘNG LOGIC (ACTIONS)
 
+  // --- LOGIC GỬI THÔNG BÁO (HTTP V1 - MỚI) ---
+
+  // 1. Hàm lấy Access Token từ file service_account.json
+  Future<String?> _getAccessToken() async {
+    try {
+      final jsonString = await rootBundle.loadString('assets/service_account.json');
+      final accountCredentials = ServiceAccountCredentials.fromJson(jsonString);
+
+      final scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
+      final client = await clientViaServiceAccount(accountCredentials, scopes);
+
+      return client.credentials.accessToken.data;
+    } catch (e) {
+      print("Lỗi lấy Access Token (Kiểm tra file json trong assets): $e");
+      return null;
+    }
+  }
+
+  // 2. Hàm gửi Push qua API V1
+  Future<void> _sendPushNotification(String targetUserId, String title, String body) async {
+    try {
+      // Lấy Token thiết bị của người nhận
+      final userDoc = await FirebaseFirestore.instance.collection('users').doc(targetUserId).get();
+      if (!userDoc.exists) return;
+
+      final String? receiverToken = userDoc.data()?['fcmToken'];
+      if (receiverToken == null || receiverToken.isEmpty) {
+        print("Người nhận chưa có FCM Token (chưa online).");
+        return;
+      }
+
+      // Lấy Access Token bảo mật
+      final String? accessToken = await _getAccessToken();
+      if (accessToken == null) return;
+
+      // Gửi Request chuẩn V1
+      final response = await http.post(
+        Uri.parse('https://fcm.googleapis.com/v1/projects/$_projectId/messages:send'),
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken', // Dùng Bearer Token thay vì Key
+        },
+        body: jsonEncode(
+          <String, dynamic>{
+            'message': {
+              'token': receiverToken,
+              'notification': {
+                'title': title,
+                'body': body,
+              },
+              'data': {
+                'click_action': 'FLUTTER_NOTIFICATION_CLICK',
+                'type': 'follow',
+              },
+            }
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print("Đã gửi Push Notification V1 thành công!");
+      } else {
+        print("Lỗi gửi Push V1: ${response.statusCode} - ${response.body}");
+      }
+
+    } catch (e) {
+      print("Lỗi ngoại lệ khi gửi Push: $e");
+    }
+  }
+
+  // 3. Hàm tổng hợp: Lưu Firestore + Gửi Push
   Future<void> _sendNotification(String targetUserId, String type) async {
     if (currentUserId == null || currentUserId == targetUserId) return;
+
+    // A. Lưu Firestore
     try {
       await FirebaseFirestore.instance
           .collection('notifications')
@@ -79,11 +160,26 @@ class FollowController {
         'isRead': false,
       });
     } catch (e) {
-      print("Lỗi gửi thông báo: $e");
+      print("Lỗi lưu Firestore: $e");
     }
+
+    // B. Gửi Push
+    String title = "Hypergram";
+    String body = "Bạn có thông báo mới";
+
+    if (type == 'follow') {
+      title = "Người theo dõi mới";
+      body = "$_currentUserDisplayName đã bắt đầu theo dõi bạn.";
+    } else if (type == 'follow_request') {
+      title = "Yêu cầu theo dõi";
+      body = "$_currentUserDisplayName muốn theo dõi bạn.";
+    }
+
+    // Gọi hàm gửi V1
+    await _sendPushNotification(targetUserId, title, body);
   }
 
-  // Logic Follow/Unfollow/Request (ĐÃ SỬA LỖI TOAST)
+  // --- LOGIC FOLLOW/UNFOLLOW (GIỮ NGUYÊN, ĐÃ SỬA TOAST) ---
   Future<void> toggleFollow(BuildContext context, String targetUserId, String targetAccountType, bool amIFollowingThisPerson) async {
     final localizations = AppLocalizations.of(context);
 
@@ -101,7 +197,7 @@ class FollowController {
 
     try {
       if (amIFollowingThisPerson) {
-        // BỎ THEO DÕI
+        // UNFOLLOW
         await FirebaseFirestore.instance.runTransaction((transaction) async {
           final targetUserDoc = await transaction.get(targetUserRef);
           int targetFollowerCount = (targetUserDoc.data() as Map<String, dynamic>?)?['followerCount'] ?? 0;
@@ -111,22 +207,17 @@ class FollowController {
             'followers': FieldValue.arrayRemove([currentUserId])
           });
         });
-        // Hiển thị Toast ngay
         ToastUtil.showToast(localizations.translate('unfollow'));
 
       } else if (isPrivate) {
-        // GỬI/HỦY YÊU CẦU (PRIVATE)
+        // PRIVATE: REQUEST
         final existingReq = await pendingRequestQuery.get();
-
         if (existingReq.docs.isNotEmpty) {
-          // Kịch bản: Hủy yêu cầu
           await FirebaseFirestore.instance.runTransaction((transaction) async {
             transaction.delete(existingReq.docs.first.reference);
           });
-          // --- SỬA LỖI: Bỏ check context.mounted cho ToastUtil ---
           ToastUtil.showToast("Đã hủy yêu cầu theo dõi.");
         } else {
-          // Kịch bản: Gửi yêu cầu mới
           final targetUserDoc = await targetUserRef.get();
           await FirebaseFirestore.instance.collection('followrequests').add({
             'senderId': currentUserId,
@@ -137,13 +228,11 @@ class FollowController {
             'status': 'pending',
           });
 
-          // --- SỬA LỖI: Hiện Toast trước khi gửi Noti ---
           ToastUtil.showToast("Đã gửi yêu cầu theo dõi.");
-
           _sendNotification(targetUserId, 'follow_request');
         }
       } else {
-        // THEO DÕI NGAY (PUBLIC)
+        // PUBLIC: FOLLOW NGAY
         await FirebaseFirestore.instance.runTransaction((transaction) async {
           final targetUserDoc = await transaction.get(targetUserRef);
           int targetFollowerCount = (targetUserDoc.data() as Map<String, dynamic>?)?['followerCount'] ?? 0;
@@ -154,21 +243,19 @@ class FollowController {
           });
         });
 
-        // Hiện Toast ngay
         ToastUtil.showToast("Đã theo dõi");
         _sendNotification(targetUserId, 'follow');
       }
     } catch (e) {
       print("Lỗi toggleFollow: $e");
-      // Vẫn giữ check context cho Error Toast vì nó cần context để định vị (tuỳ thư viện)
-      // Nhưng với ToastUtil thường thì không cần. Tôi bỏ check luôn để đảm bảo hiện lỗi.
       ToastUtil.showErrorToast('Lỗi: ${e.toString()}');
     }
   }
 
-  // Logic Xử lý yêu cầu (Accept/Decline)
   Future<void> handleRequest(BuildContext context, String requestId, String senderId, bool accept) async {
     if (currentUserId == null) return;
+    // ... (Logic handle request giữ nguyên) ...
+    // (Chỉ lưu ý là trong handleRequest cũ cũng cần gọi _sendNotification nếu accept)
 
     final requestRef = FirebaseFirestore.instance.collection('followrequests').doc(requestId);
     final currentUserRef = FirebaseFirestore.instance.collection('users').doc(currentUserId);
@@ -177,20 +264,21 @@ class FollowController {
     try {
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final requestDoc = await transaction.get(requestRef);
-        final currentUserDoc = await transaction.get(currentUserRef);
-
         if (!requestDoc.exists || requestDoc['status'] != 'pending') return;
-        if (!currentUserDoc.exists) return;
 
-        int currentFollowerCount = (currentUserDoc.data() as Map<String, dynamic>?)?['followerCount'] ?? 0;
         transaction.delete(requestRef);
 
         if (accept) {
+          final currentUserDoc = await transaction.get(currentUserRef);
+          int currentFollowerCount = (currentUserDoc.data() as Map<String, dynamic>?)?['followerCount'] ?? 0;
+
           transaction.update(senderUserRef, {'friends': FieldValue.arrayUnion([currentUserId])});
           transaction.update(currentUserRef, {
             'followerCount': currentFollowerCount + 1,
             'followers': FieldValue.arrayUnion([senderId])
           });
+
+          // Gửi thông báo
           _sendNotification(senderId, 'follow');
         }
       });
@@ -203,10 +291,8 @@ class FollowController {
     }
   }
 
-  // 4. ĐIỀU HƯỚNG ĐẾN MÀN HÌNH LOGIN
   void showLoginRequiredSheet(BuildContext context) {
     final localizations = AppLocalizations.of(context);
-
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,

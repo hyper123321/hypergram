@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '/services/localization/stringextensions.dart';
 import '/user/controllers/register_controller.dart'; // Import controller
 
-// Widget chính cung cấp Controller
 class Register extends StatelessWidget {
   const Register({Key? key}) : super(key: key);
 
@@ -17,17 +16,14 @@ class Register extends StatelessWidget {
   }
 }
 
-// Widget UI
 class _RegisterView extends StatelessWidget {
   const _RegisterView({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    // Lấy controller
     final controller = context.watch<RegisterController>();
     final controllerRead = context.read<RegisterController>();
 
-    // --- Biến UI ---
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode
         ? Colors.white.withOpacity(0.95)
@@ -73,7 +69,6 @@ class _RegisterView extends StatelessWidget {
             key: controller.formKey,
             child: Column(
               children: [
-                // Email
                 TextFormField(
                   controller: controller.emailController,
                   enabled: !controller.isLoading,
@@ -82,24 +77,16 @@ class _RegisterView extends StatelessWidget {
                     prefixIcon: const Icon(Icons.email_outlined),
                     filled: true,
                     fillColor: itemBackgroundColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: BorderSide.none),
-                    errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
-                    focusedErrorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: BorderSide.none),
+                    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
+                    focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
                   ),
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  validator: (value) =>
-                      controllerRead.validateEmail(context, value),
+                  validator: (value) => controllerRead.validateEmail(context, value),
                 ),
                 const SizedBox(height: 16),
 
-                // Password
                 TextFormField(
                   controller: controller.passwordController,
                   enabled: !controller.isLoading,
@@ -109,23 +96,15 @@ class _RegisterView extends StatelessWidget {
                     prefixIcon: const Icon(Icons.lock_outline),
                     filled: true,
                     fillColor: itemBackgroundColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: BorderSide.none),
-                    errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
-                    focusedErrorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: BorderSide.none),
+                    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
+                    focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
                   ),
                   textInputAction: TextInputAction.next,
-                  validator: (value) =>
-                      controllerRead.validatePassword(context, value),
+                  validator: (value) => controllerRead.validatePassword(context, value),
                 ),
                 const SizedBox(height: 16),
 
-                // Confirm Password
                 TextFormField(
                   controller: controller.confirmPasswordController,
                   enabled: !controller.isLoading,
@@ -135,29 +114,22 @@ class _RegisterView extends StatelessWidget {
                     prefixIcon: const Icon(Icons.lock_reset_outlined),
                     filled: true,
                     fillColor: itemBackgroundColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: BorderSide.none),
-                    errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
-                    focusedErrorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: BorderSide.none),
+                    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1)),
+                    focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
                   ),
                   textInputAction: TextInputAction.done,
                   onEditingComplete: controller.isLoading
                       ? null
                       : () => controllerRead.signUp(context),
-                  validator: (value) =>
-                      controllerRead.validateConfirmPassword(context, value),
+                  validator: (value) => controllerRead.validateConfirmPassword(context, value),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 32),
 
-          // Register Button
+          // --- NÚT ĐĂNG KÝ (ĐÃ TĂNG CHIỀU CAO) ---
           ElevatedButton(
             onPressed: controller.isLoading
                 ? null
@@ -165,9 +137,10 @@ class _RegisterView extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: colorScheme.primary,
               foregroundColor: colorScheme.onPrimary,
+              minimumSize: const Size(double.infinity, 50), // Chiều cao tối thiểu 50px
               padding: const EdgeInsets.symmetric(vertical: 12),
-              textStyle:
-              const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
             ),
             child: controller.isLoading
                 ? const SizedBox(
@@ -177,9 +150,10 @@ class _RegisterView extends StatelessWidget {
                     color: Colors.white, strokeWidth: 2))
                 : Text('register'.tr(context)),
           ),
+          // ---------------------------------------
+
           const SizedBox(height: 32),
 
-          // Login Link
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
