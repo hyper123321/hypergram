@@ -75,15 +75,26 @@ class FollowController {
   // 1. Hàm lấy Access Token từ file service_account.json
   Future<String?> _getAccessToken() async {
     try {
-      final jsonString = await rootBundle.loadString('assets/service_account.json');
-      final accountCredentials = ServiceAccountCredentials.fromJson(jsonString);
+      // --- THAY THẾ TRỰC TIẾP THÔNG TIN TỪ FILE JSON VÀO ĐÂY ---
+      // Cách này giúp loại bỏ hoàn toàn lỗi do đọc file sai đường dẫn hay sai định dạng
+
+      const String clientEmail = "firebase-adminsdk-xxxxx@your-project.iam.gserviceaccount.com"; // <--- DÁN EMAIL VÀO ĐÂY
+
+      // LƯU Ý QUAN TRỌNG: Copy y nguyên dòng private_key trong file json (bao gồm cả \n)
+      const String privateKey = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCNWounQ5G7LQHj\n0YyIzsTOx3ePlt891b4Z6YA7bq5cAP+PWCaiVnUTz1kH5SmTVDmoE8xtrjDh0Z+B\ndVqsgXAYc6KrSFv/VgYcSMxT1TCzRH+M5Kqq6HTuXPt95qIOTWyqUsXKm+9j5ix8\nyTzZ3GLdLFnWM/3ZCjXPd/y9rvbzSVeXpGIZy5kDQeYv8opXgfJyg5t92Xu7H+k4\nwGuRlJvLwNJipsFnYqvwCkxh5/FDAKaoQt/F9cpMBzwl8PX4TmTjGsTPOM8vaA+k\n78UJWjDFm4/TkgLyvQzewlaxyp9WU+km5Sbz5xTXqnvvR1vauhDHHPoeanFUD/Te\njrH7Pg9fAgMBAAECggEADGacqNxrLQ4aQ9fO6fOl3XQvX4f/ZsfZKSHMj6o6nrSx\ntuwnW4eVNtsydthaaOPzOPUfsqGdBTqkMTHP9iFW6bY/V6J9+60a1SFn15T09E02\nmXA4Ls088Op0X8u7fOC6/0hKtOcwPcXkMkBfV8eXXsr0yK9//ioApYZjxGpUnOw5\nY8ExUNaoilfAV2pEYDN87ncCVD97GoEtusv3Ke0WoETkL1FW0JUooOLj1egxf2mE\n+L5cYSHcj+kxPFo+R3ZguSW/TkraVQ2kzjPdqrVkqI8rYqhI/WbBhVwBK4MngSh6\nGj+LGesYH+GDim0uZGP6us5JguCVxO4opVbtkLkQeQKBgQC9Op7sSx3H4HsVvWTK\nVIurfRKOqDBLhUMM8bcoeKdVf44rBMo8x1qevEus8AEKhLmhokySP8YpVV2jiOrR\nYJU6BkBZRZ9sGHwnZFvDogEZAOay/pGVwwXf6loM05p+2iOoPQ2siM7idc9hFDfK\nCr3JosZ4i9iL1K4nOsEe+h6WOQKBgQC/O0RqkDA840UlwEpkYRhgvb4iFYqVZT9o\nT8bamcAfkRQFr1HnaJ7ZtM0g2Gu/bCYv6Xkix6Z1fpDJ8h0F8ywDUqWjFNiQOG2Y\nKFOJyEcQ3njjm45YaCm+U2EeXZsZUyix4xyiF6US7Q8dQ0NcZplb4NBnNMAKbk9G\n+ONfrpESVwKBgQC6ETxX6Pzdn3QoSlUjRsMX2yI2OFdUyzLFNaD+ILWZspVe45Tg\n8r2+vDRFVrIPX7cQooBchm0aE6DBv032l9vkdGUt4vIB3ommSl6ZHWGq7mHqu7r3\n4g6SwOPPHPsbpO/O7EnXz6Zus505PiIlfy5jaLVzrz89L+IXHQTsqtEMsQKBgCJV\nC6VuGZr02pc6fKCk5fGIXzhTUbwcn1Ok7viUHfAM5eFXZob7O3mugh1hfYaybfCw\nI/VgjrwNawU2mItW6xH1ppMuzOqnltV4d/cGo+udZWrHpLiuisAGzCrdd1kGmwnE\n0oEvaY2KTepdBxzxtprOM9wzlj7JKyZ8zKWC+7ylAoGAYDTyZDWAeohP7RMvgREt\nG6dvirlfo61DvR+ygAqLDb9LD83qqtps8ijXL2TOQ4D35+nWCJPDGDg+bz2KcopY\nrDy4tO90vTmQ4WyvQlYlxLEP1+ACTHxG/wPjbVV9wOVSjFmUB+YWaAApemDpFIWN\n2AE5JXaS54VvNvK2WLVSd8g=\n-----END PRIVATE KEY-----\n";
+    // Tạo credentials từ thông tin cứng
+      final accountCredentials = ServiceAccountCredentials(
+          clientEmail,
+          ClientId(clientEmail), // Client ID thường dùng chính email
+          privateKey
+      );
 
       final scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
       final client = await clientViaServiceAccount(accountCredentials, scopes);
 
       return client.credentials.accessToken.data;
     } catch (e) {
-      print("Lỗi lấy Access Token (Kiểm tra file json trong assets): $e");
+      print("Lỗi lấy Access Token (Hardcode): $e");
       return null;
     }
   }

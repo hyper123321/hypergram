@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 // Import các trang của bạn
 import '/launcher/views/home_view.dart';
-import '/search/search.dart';
+import '/search/views/search_view.dart';
 import '/follow/views/follow_view.dart';
 import '/profile/views/profile_view.dart';
 

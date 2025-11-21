@@ -9,7 +9,13 @@ import '/follow/models/follow_profile_model.dart';
 
 class FollowProfilePage extends StatefulWidget {
   final String targetUserId; // ID của người cần xem
-  const FollowProfilePage({Key? key, required this.targetUserId}) : super(key: key);
+  final String? focusPostId; // <--- 1. THÊM DÒNG NÀY (ID bài viết cần đưa lên đầu)
+
+  const FollowProfilePage({
+    Key? key,
+    required this.targetUserId,
+    this.focusPostId, // <--- 2. THÊM VÀO CONSTRUCTOR
+  }) : super(key: key);
 
   @override
   State<FollowProfilePage> createState() => _FollowProfilePageState();
@@ -240,9 +246,11 @@ class _FollowProfilePageState extends State<FollowProfilePage> {
               return Center(child: Text(localizations.translate('errorLoadPosts')));
             }
 
-            List<DocumentSnapshot<Map<String, dynamic>>> friendPostDocs = postSnapshot.data?.docs ?? [];
+            // --- 3. LOGIC SẮP XẾP LẠI LIST POST ---
+            // Phải dùng List.from để tạo ra một danh sách mới có thể chỉnh sửa được
+            List<DocumentSnapshot<Map<String, dynamic>>> friendPostDocs = List.from(postSnapshot.data?.docs ?? []);
 
-            // Lọc chi tiết hơn ở client (nếu cần)
+            // Lọc riêng tư
             if (amIFollowing && _controller.currentUserId != null) {
               friendPostDocs = friendPostDocs.where((doc) {
                 final postData = doc.data()!;
@@ -258,6 +266,16 @@ class _FollowProfilePageState extends State<FollowProfilePage> {
                 return false;
               }).toList();
             }
+
+            // -> LOGIC ĐƯA BÀI ĐƯỢC CHỌN LÊN ĐẦU
+            if (widget.focusPostId != null && friendPostDocs.isNotEmpty) {
+              final index = friendPostDocs.indexWhere((doc) => doc.id == widget.focusPostId);
+              if (index != -1) {
+                final targetPost = friendPostDocs.removeAt(index);
+                friendPostDocs.insert(0, targetPost);
+              }
+            }
+            // --------------------------------------
 
             if (friendPostDocs.isEmpty) {
               return Column(
