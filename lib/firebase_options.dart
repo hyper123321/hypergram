@@ -54,9 +54,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCMbtt6H7qGmGrT2TdjurxeNqmV0laN7FA',
-    appId: '1:896696334013:android:11542463dd659e647669d4',
+    appId: '1:896696334013:android:9274cd7f572df03e7669d4',
     messagingSenderId: '896696334013',
     projectId: 'hypergram-141104',
+    databaseURL: 'https://hypergram-141104-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'hypergram-141104.firebasestorage.app',
   );
 

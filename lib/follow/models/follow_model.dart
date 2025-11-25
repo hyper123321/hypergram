@@ -3,7 +3,7 @@
 // Dùng để truyền dữ liệu vào Widget hiển thị User
 class FollowUserDisplayModel {
   final String uid;
-  final String displayName;
+  final String username;
   final String accountType;
   final bool amIFollowing;
   final bool isPrivate;
@@ -11,7 +11,7 @@ class FollowUserDisplayModel {
 
   FollowUserDisplayModel({
     required this.uid,
-    required this.displayName,
+    required this.username,
     required this.accountType,
     required this.amIFollowing,
     required this.isPrivate,

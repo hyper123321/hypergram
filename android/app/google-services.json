@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "896696334013",
+    "firebase_url": "https://hypergram-141104-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "hypergram-141104",
+    "storage_bucket": "hypergram-141104.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:896696334013:android:9274cd7f572df03e7669d4",
+        "android_client_info": {
+          "package_name": "com.hyper.app.hypergram"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMbtt6H7qGmGrT2TdjurxeNqmV0laN7FA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

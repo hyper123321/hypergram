@@ -1,7 +1,11 @@
-// search_model.dart
+// search/models/search_model.dart
 
 class SearchModel {
   String query;
+  List<String> searchHistory; // Danh sách lịch sử
 
-  SearchModel({this.query = ''});
+  SearchModel({
+    this.query = '',
+    this.searchHistory = const [],
+  });
 }

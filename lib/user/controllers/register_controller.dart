@@ -1,9 +1,10 @@
-// register_controller.dart
+// user/controllers/register_controller.dart
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_messaging/firebase_messaging.dart'; // Cần import
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:hypergram/glassnavbar/views/main_nav_view.dart';
+import '../views/save_account_view.dart';
 import '/user/views/login_view.dart';
 import '/services/localization/stringextensions.dart';
 import '/services/utils/toastutil.dart';
@@ -30,13 +31,11 @@ class RegisterController with ChangeNotifier {
     if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value)) return 'errorInvalidEmail'.tr(context);
     return null;
   }
-
   String? validatePassword(BuildContext context, String? value) {
     if (value == null || value.isEmpty) return 'pleaseEnterPassword'.tr(context);
     if (value.length < 6) return 'errorWeakPassword'.tr(context);
     return null;
   }
-
   String? validateConfirmPassword(BuildContext context, String? value) {
     if (value == null || value.isEmpty) return 'pleaseConfirmPassword'.tr(context);
     if (value != passwordController.text) return 'errorPasswordMismatch'.tr(context);
@@ -63,17 +62,16 @@ class RegisterController with ChangeNotifier {
         password: passwordController.text.trim(),
       );
 
-      // 2. Lấy Token
       String? token = await FirebaseMessaging.instance.getToken();
-      print("--> Token khi đăng ký: $token");
 
-      // 3. Tạo Firestore Data
+      // 2. Tạo Firestore Data (SỬA: username -> username)
       if (userCredential.user != null) {
         String defaultUsername = userCredential.user!.email!.split('@')[0];
+
         Map<String, dynamic> userData = {
           'uid': userCredential.user!.uid,
           'email': userCredential.user!.email,
-          'displayName': defaultUsername,
+          'username': defaultUsername, // <--- ĐÃ SỬA THÀNH username
           'bio': '',
           'createdAt': FieldValue.serverTimestamp(),
           'friends': [],
@@ -85,7 +83,7 @@ class RegisterController with ChangeNotifier {
           'totalLikes': 0,
           'accountType': 'public',
           'followers': [],
-          'fcmToken': token, // <--- QUAN TRỌNG: Lưu token
+          'fcmToken': token,
         };
         await FirebaseFirestore.instance
             .collection('users')
@@ -95,9 +93,15 @@ class RegisterController with ChangeNotifier {
 
       if (context.mounted) {
         ToastUtil.showToast('registerSuccess'.tr(context));
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const MainTabs()),
-              (Route<dynamic> route) => false,
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SaveAccountPage(
+              uid: userCredential.user!.uid,
+              email: userCredential.user!.email!,
+              passwordToSave: null,
+            ),
+          ),
         );
       }
     } on FirebaseAuthException catch (e) {
@@ -116,8 +120,7 @@ class RegisterController with ChangeNotifier {
   }
 
   void navigateToLogin(BuildContext context) {
-    Navigator.pushReplacement(
-        context, _createNoAnimationReplacementRoute(const Login()));
+    Navigator.pushReplacement(context, _createNoAnimationReplacementRoute(const Login()));
   }
 
   @override

@@ -8,7 +8,7 @@ class CommentInputModel {
   String? replyingToUsername;
   bool isSending = false;
   bool canSend = false;
-  String currentUserDisplayName = "Ai đó";
+  String currentUserusername = "Ai đó";
   String currentUserAvatarUrl = "";
 
   CommentInputModel({

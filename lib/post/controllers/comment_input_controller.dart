@@ -46,7 +46,7 @@ class CommentInputController with ChangeNotifier {
       final doc = await FirebaseFirestore.instance.collection('users').doc(currentUser!.uid).get();
       if (doc.exists && doc.data() != null) {
         final data = doc.data() as Map<String, dynamic>;
-        _model.currentUserDisplayName = data['displayName'] ?? "Ai đó";
+        _model.currentUserusername = data['username'] ?? "Ai đó";
         _model.currentUserAvatarUrl = data['avatarUrl'] ?? "";
         notifyListeners();
       }
@@ -102,7 +102,7 @@ class CommentInputController with ChangeNotifier {
       await FirebaseFirestore.instance.collection('comments').add({
         'postId': _model.postId,
         'userId': currentUser!.uid,
-        'username': _model.currentUserDisplayName,
+        'username': _model.currentUserusername,
         'avatarUrl': _model.currentUserAvatarUrl,
         'commentText': finalContent,
         'createdAt': FieldValue.serverTimestamp(),
@@ -143,7 +143,7 @@ class CommentInputController with ChangeNotifier {
           .add({
         'type': type,
         'fromUserId': currentUser!.uid,
-        'fromUsername': _model.currentUserDisplayName,
+        'fromUsername': _model.currentUserusername,
         'postId': postId,
         'commentPreview': preview,
         'timestamp': FieldValue.serverTimestamp(),

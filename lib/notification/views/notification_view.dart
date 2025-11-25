@@ -1,11 +1,10 @@
-// notification_view.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '/services/localization/applocalizations.dart';
 
-import '/notification/controllers/notification_controller.dart';
-import '/notification/models/notification_model.dart';
+import '../controllers/notification_controller.dart';
+import '../models/notification_model.dart';
 
 class NotiPage extends StatefulWidget {
   const NotiPage({Key? key}) : super(key: key);
@@ -27,9 +26,10 @@ class _NotiPageState extends State<NotiPage> {
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final isLightMode = Theme.of(context).brightness == Brightness.light;
-    final Color itemBackgroundColor = isLightMode
-        ? Colors.white.withOpacity(0.95)
-        : Colors.white.withOpacity(0.05);
+
+    // Màu nền item
+    final Color readColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05); // Đã đọc (nhạt/chìm)
+    final Color unreadColor = isLightMode ? Colors.blue.withOpacity(0.08) : Colors.blue.withOpacity(0.2); // Chưa đọc (nổi bật nhẹ)
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -42,58 +42,41 @@ class _NotiPageState extends State<NotiPage> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 1.0,
       ),
-      // Stream Auth
       body: StreamBuilder<User?>(
-        stream: _controller.authStateChanges,
+        stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, authSnapshot) {
-          if (authSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (!authSnapshot.hasData) {
+            return const Center(child: Text("Vui lòng đăng nhập."));
           }
 
-          final user = authSnapshot.data;
-
-          // CHƯA ĐĂNG NHẬP
-          if (user == null) {
-            return Center(
-              child: Text(
-                "Đăng nhập để xem thông báo.",
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
-              ),
-            );
-          }
-
-          // ĐÃ ĐĂNG NHẬP -> Stream Thông báo
           return StreamBuilder<QuerySnapshot>(
-            stream: _controller.getNotificationsStream(user.uid),
+            stream: _controller.getNotificationsStream(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.hasError) {
-                return const Center(child: Text("Không thể tải thông báo."));
-              }
 
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return _buildEmptyView(context);
+                return _buildEmptyView();
               }
 
-              final docs = snapshot.data!.docs;
+              // --- SẮP XẾP DỮ LIỆU ---
+              // Hàm này sẽ trả về list: [Chưa đọc 1, Chưa đọc 2, ..., Đã đọc 1, Đã đọc 2...]
+              final List<NotificationModel> notifications = _controller.sortNotifications(snapshot.data!.docs);
 
               return RefreshIndicator(
-                onRefresh: () async {
-                  // Refresh logic giả lập (vì Firestore là realtime)
-                  await Future.delayed(const Duration(seconds: 1));
-                  if (mounted) setState(() {});
-                },
+                onRefresh: () async { await Future.delayed(const Duration(seconds: 1)); setState(() {}); },
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: docs.length,
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  itemCount: notifications.length,
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
                   itemBuilder: (context, index) {
-                    // Convert Document -> Model
-                    final noti = NotificationModel.fromDocument(docs[index]);
+                    final noti = notifications[index];
 
-                    return _buildNotificationItem(context, noti, itemBackgroundColor, localizations);
+                    // Chọn màu nền dựa trên trạng thái đọc
+                    final bgColor = noti.isRead ? readColor : unreadColor;
+
+                    return _buildNotificationItem(context, noti, bgColor, localizations);
                   },
                 ),
               );
@@ -104,19 +87,14 @@ class _NotiPageState extends State<NotiPage> {
     );
   }
 
-  Widget _buildEmptyView(BuildContext context) {
+  Widget _buildEmptyView() {
     return RefreshIndicator(
       onRefresh: () async { await Future.delayed(const Duration(seconds: 1)); },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-          Center(
-            child: Text(
-              "Bạn chưa có thông báo nào.",
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
-            ),
-          ),
+          const Center(child: Text("Bạn chưa có thông báo nào.", style: TextStyle(color: Colors.grey, fontSize: 16))),
         ],
       ),
     );
@@ -135,27 +113,35 @@ class _NotiPageState extends State<NotiPage> {
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(12.0),
+        // Viền nhẹ cho tin chưa đọc để nổi bật hơn
+        border: !noti.isRead
+            ? Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3), width: 1)
+            : null,
       ),
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading: CircleAvatar(
-          backgroundColor: iconColor.withOpacity(0.1),
-          child: Icon(
-            noti.getIcon(),
-            color: iconColor,
-          ),
+          backgroundColor: iconColor.withOpacity(0.15),
+          child: Icon(noti.getIcon(), color: iconColor, size: 22),
         ),
         title: Text(
-            noti.getText(localizations),
-            style: const TextStyle(fontWeight: FontWeight.w500)
+          noti.getText(localizations),
+          style: TextStyle(
+            // Tin chưa đọc thì in đậm, đã đọc thì chữ thường
+            fontWeight: noti.isRead ? FontWeight.normal : FontWeight.bold,
+            fontSize: 14,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4.0),
+          child: Text(
             noti.getTimeAgo(),
-            style: const TextStyle(fontSize: 12)
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-        ),
-        onTap: () => _controller.onNotificationTap(context, noti.postId, noti.type),
+        onTap: () => _controller.onNotificationTap(context, noti),
       ),
     );
   }

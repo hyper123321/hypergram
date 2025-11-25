@@ -1,7 +1,7 @@
 // follow_profile_model.dart
 class FollowProfileModel {
   final String uid;
-  final String displayName;
+  final String username;
   final String bio;
   final String avatarUrl;
   final int followerCount;
@@ -12,7 +12,7 @@ class FollowProfileModel {
 
   FollowProfileModel({
     required this.uid,
-    required this.displayName,
+    required this.username,
     required this.bio,
     required this.avatarUrl,
     required this.followerCount,
@@ -26,7 +26,7 @@ class FollowProfileModel {
   factory FollowProfileModel.fromMap(Map<String, dynamic> data, String uid) {
     return FollowProfileModel(
       uid: uid,
-      displayName: data['displayName'] ?? 'Người dùng',
+      username: data['username'] ?? 'Người dùng',
       bio: data['bio'] ?? '',
       avatarUrl: data['avatarUrl'] ?? '',
       followerCount: data['followerCount'] ?? 0,

@@ -1,13 +1,14 @@
-// profile_view.dart
+// profile/views/profile_view.dart
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:provider/provider.dart'; // Nếu bạn muốn dùng provider sau này, hiện tại dùng trực tiếp controller
+import 'package:provider/provider.dart';
 
 import '/services/localization/applocalizations.dart';
-import '/post/views/list_post_view.dart'; // Để dùng widget PostItem
-import '/profile/controllers/profile_controller.dart';
-import '/profile/models/profile_model.dart';
+import '../../post/views/list_post_view.dart';
+import '../../search/views/search_view.dart';
+import '../controllers/profile_controller.dart';
+import '../models/profile_model.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({Key? key}) : super(key: key);
@@ -39,15 +40,30 @@ class _ProfilePageState extends State<ProfilePage> {
         centerTitle: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 1.0,
+
+        // --- CẤU HÌNH SIZE ICON CHUNG (Cho nút Back) ---
+        iconTheme: const IconThemeData(size: 28.0),
+        actionsIconTheme: const IconThemeData(size: 28.0),
+        // ----------------------------------------------
+
         actions: [
+          // --- NÚT TÌM KIẾM (Size 28) ---
           IconButton(
-            icon: const Icon(Icons.menu),
+            icon: const Icon(Icons.search, size: 28.0),
+            onPressed: () {
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const SearchPage()));
+            },
+            tooltip: localizations.translate('search'),
+          ),
+
+          // --- NÚT MENU (Size 28) ---
+          IconButton(
+            icon: const Icon(Icons.menu, size: 28.0),
             onPressed: () => _controller.navigateToOptions(context),
             tooltip: localizations.translate('options'),
           ),
         ],
       ),
-      // 1. Stream Auth: Kiểm tra đăng nhập
       body: StreamBuilder<User?>(
         stream: _controller.authStateChanges,
         builder: (context, authSnapshot) {
@@ -58,12 +74,10 @@ class _ProfilePageState extends State<ProfilePage> {
             return Center(child: Text(localizations.translate('errorAuthCheck')));
           }
 
-          // Đã đăng nhập
           if (authSnapshot.hasData) {
             final user = authSnapshot.data!;
             return _buildUserProfileBody(context, user, localizations);
           }
-          // Chưa đăng nhập
           else {
             return _buildGuestView(context, localizations);
           }
@@ -72,11 +86,9 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // --- UI KHI ĐÃ ĐĂNG NHẬP ---
   Widget _buildUserProfileBody(BuildContext context, User user, AppLocalizations localizations) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // 2. Stream User Data: Lấy thông tin profile
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _controller.getUserProfileStream(user.uid),
       builder: (context, userDocSnapshot) {
@@ -84,13 +96,10 @@ class _ProfilePageState extends State<ProfilePage> {
           return const Center(child: SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3)));
         }
 
-        // Nếu lỗi hoặc không có data, dùng model mặc định từ Auth User
         if (userDocSnapshot.hasError || !userDocSnapshot.hasData || !userDocSnapshot.data!.exists) {
-          // Có thể hiển thị UI loading hoặc UI user cơ bản
           return const Center(child: Text("Đang tải thông tin..."));
         }
 
-        // Convert Data sang Model
         final userProfile = UserProfile.fromMap(
             userDocSnapshot.data!.data()!,
             user.uid,
@@ -100,40 +109,74 @@ class _ProfilePageState extends State<ProfilePage> {
         return ListView(
           padding: const EdgeInsets.all(16.0),
           children: [
-            // Phần Header (Avatar, tên, stats)
+            // 1. HEADER (Avatar + Tên + Stats Box)
             _buildHeader(context, userProfile, localizations, colorScheme),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
-            // Bio
-            Text(
-                userProfile.bio.isNotEmpty ? userProfile.bio : localizations.translate('noBio'),
+            // 2. BIO
+            if (userProfile.bio.isNotEmpty)
+              Text(
+                userProfile.bio,
                 style: TextStyle(
-                    fontSize: 14,
-                    color: userProfile.bio.isNotEmpty ? colorScheme.onSurfaceVariant : Colors.grey,
-                    fontStyle: userProfile.bio.isEmpty ? FontStyle.italic : FontStyle.normal
+                  fontSize: 14,
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.5,
                 ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis
-            ),
-
-            const SizedBox(height: 20),
-
-            // Nút Edit Profile
-            ElevatedButton(
-              onPressed: () => _controller.navigateToEditProfile(context),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w600)
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.left,
+              )
+            else
+              Text(
+                localizations.translate('noBio'),
+                style: const TextStyle(fontSize: 14, color: Colors.grey, fontStyle: FontStyle.italic),
               ),
-              child: Text(localizations.translate('editProfile')),
+
+            const SizedBox(height: 24),
+
+            // 3. NÚT BẤM (USER ĐÃ ĐĂNG NHẬP)
+            Row(
+              children: [
+                // Nút Chỉnh sửa
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => _controller.navigateToEditProfile(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceVariant,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 0),
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text("Chỉnh sửa", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                // Nút Đăng bài
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => _controller.navigateToCreatePost(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 0),
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text("Đăng bài", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  ),
+                ),
+              ],
             ),
 
             const Divider(height: 40, thickness: 1),
 
-            // 3. Stream Posts: Lấy danh sách bài viết
+            // 4. DANH SÁCH BÀI VIẾT
             _buildUserPosts(context, user.uid, localizations),
           ],
         );
@@ -143,35 +186,33 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildHeader(BuildContext context, UserProfile userProfile, AppLocalizations localizations, ColorScheme colorScheme) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // Avatar
-        Expanded(
-          flex: 25,
-          child: CircleAvatar(
-            radius: 45,
-            backgroundColor: colorScheme.primaryContainer,
-            backgroundImage: userProfile.avatarUrl.isNotEmpty ? NetworkImage(userProfile.avatarUrl) : null,
-            child: userProfile.avatarUrl.isEmpty
-                ? Text(
-              userProfile.displayName.isNotEmpty ? userProfile.displayName.substring(0, 1).toUpperCase() : '?',
-              style: TextStyle(fontSize: 40, color: colorScheme.onPrimaryContainer),
-            )
-                : null,
-          ),
+        CircleAvatar(
+          radius: 42,
+          backgroundColor: colorScheme.primaryContainer,
+          backgroundImage: userProfile.avatarUrl.isNotEmpty ? NetworkImage(userProfile.avatarUrl) : null,
+          child: userProfile.avatarUrl.isEmpty
+              ? Text(
+            userProfile.username.isNotEmpty ? userProfile.username.substring(0, 1).toUpperCase() : '?',
+            style: TextStyle(fontSize: 36, color: colorScheme.onPrimaryContainer),
+          )
+              : null,
         ),
         const SizedBox(width: 16),
-        // Stats
+
+        // Thông tin bên phải
         Expanded(
-          flex: 75,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Tên hiển thị
               Row(
                 children: [
                   Flexible(
                     child: Text(
-                        userProfile.displayName,
+                        userProfile.username,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis
@@ -179,30 +220,64 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   if (userProfile.isPrivate)
                     const Padding(
-                      padding: EdgeInsets.only(left: 8.0),
+                      padding: EdgeInsets.only(left: 6.0),
                       child: Icon(Icons.lock_outline, size: 16.0, color: Colors.grey),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  InkWell(
-                    onTap: () => _controller.navigateToFollowPage(context, 0),
-                    child: _buildStatColumn(userProfile.followerCount.toString(), localizations.translate('followers')),
+              const SizedBox(height: 12),
+
+              // KHUNG THÔNG SỐ (STATS BOX)
+              Material(
+                color: colorScheme.surfaceVariant.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorScheme.outline.withOpacity(0.15)),
                   ),
-                  InkWell(
-                    onTap: () => _controller.navigateToFollowPage(context, 1),
-                    child: _buildStatColumn(userProfile.followingCount.toString(), localizations.translate('following')),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        Expanded(child: _buildStatButton(value: userProfile.followerCount.toString(), label: localizations.translate('followers'), onTap: () => _controller.navigateToFollowPage(context, 0))),
+                        VerticalDivider(width: 1, thickness: 1, color: Colors.grey.withOpacity(0.3), indent: 8, endIndent: 8),
+                        Expanded(child: _buildStatButton(value: userProfile.followingCount.toString(), label: localizations.translate('following'), onTap: () => _controller.navigateToFollowPage(context, 1))),
+                        VerticalDivider(width: 1, thickness: 1, color: Colors.grey.withOpacity(0.3), indent: 8, endIndent: 8),
+                        Expanded(child: _buildStatButton(value: userProfile.totalLikes.toString(), label: localizations.translate('likes'), onTap: () {})),
+                      ],
+                    ),
                   ),
-                  _buildStatColumn(userProfile.totalLikes.toString(), localizations.translate('likes')),
-                ],
+                ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildStatButton({required String value, required String label, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(
+              value,
+              style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11.0, color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -216,9 +291,7 @@ class _ProfilePageState extends State<ProfilePage> {
         if (postSnapshot.hasError) {
           return Center(child: Text(localizations.translate('errorLoadPosts')));
         }
-
         final userPostDocs = postSnapshot.data?.docs ?? [];
-
         if (userPostDocs.isEmpty) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +302,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           );
         }
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -249,21 +321,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildStatColumn(String value, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Text(value, style: const TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold)),
-        Container(
-          margin: const EdgeInsets.only(top: 4.0),
-          child: Text(label, style: const TextStyle(fontSize: 13.0, color: Colors.grey)),
-        ),
-      ],
-    );
-  }
-
-  // --- UI KHI CHƯA ĐĂNG NHẬP (GUEST) ---
+  // --- GIAO DIỆN KHÁCH (GUEST) ---
   Widget _buildGuestView(BuildContext context, AppLocalizations localizations) {
     final colorScheme = Theme.of(context).colorScheme;
     final isLightMode = Theme.of(context).brightness == Brightness.light;
@@ -290,47 +348,50 @@ class _ProfilePageState extends State<ProfilePage> {
               Text(
                 localizations.translate('youAreNotLoggedIn'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
               ),
               const SizedBox(height: 8),
               Text(
                 localizations.translate('loginPrompt'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
+
               const SizedBox(height: 24),
+
               Row(
                 children: [
+                  // 1. Nút Đăng nhập (Primary - Trái)
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _controller.navigateToLogin(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colorScheme.primary,
                         foregroundColor: colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 0),
+                        minimumSize: const Size(0, 40),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: Text(localizations.translate('login')),
+                      child: Text(localizations.translate('login'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     ),
                   ),
-                  const SizedBox(width: 16),
+
+                  const SizedBox(width: 12),
+
+                  // 2. Nút Đăng ký (Secondary - Phải)
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _controller.navigateToRegister(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        backgroundColor: colorScheme.surfaceVariant,
+                        foregroundColor: colorScheme.onSurfaceVariant,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 0),
+                        minimumSize: const Size(0, 40),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: Text(localizations.translate('register')),
+                      child: Text(localizations.translate('register'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     ),
                   ),
                 ],

@@ -92,7 +92,7 @@ class _TagFriendsView extends StatelessWidget {
                     final doc = followersDocs[index];
                     final userData = doc.data() as Map<String, dynamic>;
                     final userId = doc.id;
-                    final displayName = userData['displayName'] ?? localizations.translate('anonymousUser');
+                    final username = userData['username'] ?? localizations.translate('anonymousUser');
 
                     final bool isSelected = controller.model.isSelected(userId);
 
@@ -104,20 +104,20 @@ class _TagFriendsView extends StatelessWidget {
                       ),
                       child: ListTile(
                         leading: CircleAvatar(
-                          child: Text(displayName.isNotEmpty ? displayName[0].toUpperCase() : '?'),
+                          child: Text(username.isNotEmpty ? username[0].toUpperCase() : '?'),
                         ),
-                        title: Text(displayName),
+                        title: Text(username),
                         trailing: Checkbox(
                           value: isSelected,
                           onChanged: (bool? value) {
-                            controllerRead.toggleSelection(userId, displayName);
+                            controllerRead.toggleSelection(userId, username);
                           },
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12.0),
                         ),
                         onTap: () {
-                          controllerRead.toggleSelection(userId, displayName);
+                          controllerRead.toggleSelection(userId, username);
                         },
                       ),
                     );

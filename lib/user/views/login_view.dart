@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '/services/localization/stringextensions.dart';
-import '/user/controllers/login_controller.dart'; // Import controller
-import '/user/models/login_model.dart'; // Import model
+import '../controllers/login_controller.dart';
+import '../models/login_model.dart';
 
 class Login extends StatelessWidget {
   const Login({Key? key}) : super(key: key);
@@ -67,8 +67,7 @@ class _LoginViewState extends State<_LoginView> {
     }
 
     return AppBar(
-      title: Text(title,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18.0)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18.0)),
       centerTitle: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 1.0,
@@ -92,14 +91,9 @@ class _LoginViewState extends State<_LoginView> {
 
   Widget _buildEmailPasswordView(BuildContext context, LoginController controller) {
     final isLightMode = Theme.of(context).brightness == Brightness.light;
-    final Color itemBackgroundColor = isLightMode
-        ? Colors.white.withOpacity(0.95)
-        : Colors.white.withOpacity(0.05);
+    final Color itemBackgroundColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05);
     final colorScheme = Theme.of(context).colorScheme;
-    final String logoAssetPath = isLightMode
-        ? 'lib/assets/images/hypergram_logo_dark.png'
-        : 'lib/assets/images/hypergram_logo_light.png';
-
+    final String logoAssetPath = isLightMode ? 'lib/assets/images/hypergram_logo_dark.png' : 'lib/assets/images/hypergram_logo_light.png';
     final controllerRead = context.read<LoginController>();
 
     return ListView(
@@ -110,8 +104,7 @@ class _LoginViewState extends State<_LoginView> {
           child: Image.asset(
             logoAssetPath,
             height: 100,
-            errorBuilder: (context, error, stackTrace) =>
-            const Icon(Icons.image_not_supported_outlined),
+            errorBuilder: (context, error, stackTrace) => const Icon(Icons.image_not_supported_outlined),
           ),
         ),
         const SizedBox(height: 50),
@@ -161,10 +154,12 @@ class _LoginViewState extends State<_LoginView> {
           children: [
             Expanded(
               child: CheckboxListTile(
-                title: Text("Lưu thông tin"),
-                value: controller.rememberMe,
+                title: const Text("Nhớ mật khẩu"), // Tên đúng
+                // SỬA LỖI: Dùng biến đúng 'rememberPassword'
+                value: controller.rememberPassword,
                 onChanged: (bool? newValue) {
-                  controllerRead.onSaveInfoTapped(context, newValue);
+                  // SỬA LỖI: Gọi hàm đúng 'onRememberPasswordTapped'
+                  controllerRead.onRememberPasswordTapped(newValue);
                 },
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
@@ -172,22 +167,15 @@ class _LoginViewState extends State<_LoginView> {
               ),
             ),
             TextButton(
-              onPressed: controller.isLoading
-                  ? null
-                  : () {
-                controllerRead.navigateToForgetPassword(context);
-              },
+              onPressed: controller.isLoading ? null : () => controllerRead.navigateToForgetPassword(context),
               child: Text('forgotPassword'.tr(context)),
             ),
           ],
         ),
 
         const SizedBox(height: 24),
-
         ElevatedButton(
-          onPressed: controller.isLoading
-              ? null
-              : () => controllerRead.signIn(context),
+          onPressed: controller.isLoading ? null : () => controllerRead.signIn(context),
           style: ElevatedButton.styleFrom(
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
@@ -197,26 +185,17 @@ class _LoginViewState extends State<_LoginView> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
           ),
           child: controller.isLoading
-              ? const SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(
-                  color: Colors.white, strokeWidth: 2))
+              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
               : Text('login'.tr(context)),
         ),
-
         const SizedBox(height: 32),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('noAccount'.tr(context)),
             TextButton(
-              onPressed: controller.isLoading
-                  ? null
-                  : () => controllerRead.navigateToRegister(context),
-              child: Text('register'.tr(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: controller.isLoading ? null : () => controllerRead.navigateToRegister(context),
+              child: Text('register'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -224,14 +203,10 @@ class _LoginViewState extends State<_LoginView> {
     );
   }
 
-  // --- GIAO DIỆN 2: DANH SÁCH TÀI KHOẢN (ĐÃ SỬA GIAO DIỆN DELETE MENU) ---
   Widget _buildAccountListView(BuildContext context, LoginController controller) {
     final controllerRead = context.read<LoginController>();
-
-    // Lấy biến màu sắc cho BottomSheet
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05);
-    // Màu nền cho item trong sheet (hơi khác màu nền chính một chút để nổi bật)
     final Color sheetItemColor = isLightMode ? Colors.grey[100]! : Colors.grey[850]!;
 
     return Padding(
@@ -247,79 +222,49 @@ class _LoginViewState extends State<_LoginView> {
                   margin: const EdgeInsets.only(bottom: 12.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   child: ListTile(
-                    onTap: () => controllerRead.selectAccount(account),
+                    // SỬA LỖI: Truyền 'context' vào
+                    onTap: () => controllerRead.selectAccount(context, account),
                     leading: CircleAvatar(
                       radius: 20,
-                      backgroundImage: (account.avatarUrl != null
-                          ? NetworkImage(account.avatarUrl!)
-                          : null)
-                      as ImageProvider?,
-                      child: (account.avatarUrl == null)
-                          ? const Icon(Icons.person)
-                          : null,
+                      backgroundImage: (account.avatarUrl != null ? NetworkImage(account.avatarUrl!) : null) as ImageProvider?,
+                      child: (account.avatarUrl == null) ? const Icon(Icons.person) : null,
                     ),
-                    title: Text(
-                      account.username ?? 'Unnamed User',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    title: Text(account.username ?? 'Unnamed User', style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(account.email),
                     trailing: IconButton(
                       icon: const Icon(Icons.more_vert),
                       onPressed: () {
-
-                        // --- SỬA GIAO DIỆN BOTTOM SHEET TẠI ĐÂY ---
                         showModalBottomSheet(
                           context: context,
-                          backgroundColor: Colors.transparent, // Nền trong suốt
+                          backgroundColor: Colors.transparent,
                           isScrollControlled: true,
                           builder: (sheetContext) {
                             final double bottomPadding = MediaQuery.of(sheetContext).padding.bottom;
-
                             return Padding(
-                              // Padding để tạo hiệu ứng floating
-                              padding: EdgeInsets.only(
-                                  bottom: bottomPadding,
-                                  left: 12,
-                                  right: 12
-                              ),
+                              padding: EdgeInsets.only(bottom: bottomPadding, left: 12, right: 12),
                               child: Container(
                                 decoration: BoxDecoration(
                                   color: Theme.of(sheetContext).cardColor,
-                                  borderRadius: BorderRadius.circular(16.0), // Bo tròn 16
+                                  borderRadius: BorderRadius.circular(16.0),
                                 ),
                                 padding: const EdgeInsets.all(16.0),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    // Thanh handle nhỏ
                                     Container(
                                       width: 40, height: 4,
                                       margin: const EdgeInsets.only(bottom: 16.0),
-                                      decoration: BoxDecoration(
-                                          color: Colors.grey.shade400,
-                                          borderRadius: BorderRadius.circular(2.0)
-                                      ),
+                                      decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2.0)),
                                     ),
-
-                                    // Tiêu đề tùy chọn (nếu muốn)
-                                    // Text("Tùy chọn", style: ...),
-                                    // const SizedBox(height: 8),
-
-                                    // Option: Xóa tài khoản (trong khung bo tròn riêng biệt)
                                     Container(
                                       decoration: BoxDecoration(
-                                        color: sheetItemColor, // Màu nền item khác màu nền sheet
+                                        color: sheetItemColor,
                                         borderRadius: BorderRadius.circular(12.0),
                                       ),
                                       child: ListTile(
                                         leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                        title: const Text(
-                                          'Xóa tài khoản này', // TODO: Dịch 'deleteAccount'
-                                          style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12.0),
-                                        ),
+                                        title: const Text('Xóa tài khoản này', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                                         onTap: () {
                                           Navigator.pop(sheetContext);
                                           controllerRead.deleteSavedAccount(account.uid);
@@ -332,8 +277,6 @@ class _LoginViewState extends State<_LoginView> {
                             );
                           },
                         );
-                        // --- KẾT THÚC SỬA ---
-
                       },
                     ),
                   ),
@@ -341,32 +284,16 @@ class _LoginViewState extends State<_LoginView> {
               },
             ),
           ),
-
           const Divider(height: 32),
-
           OutlinedButton(
-            onPressed: controller.isLoading
-                ? null
-                : () => controllerRead.unselectAccount(),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-            ),
+            onPressed: controller.isLoading ? null : () => controllerRead.unselectAccount(),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
             child: const Text("Đăng nhập bằng tài khoản khác"),
           ),
-
           const SizedBox(height: 16),
-
           OutlinedButton(
-            onPressed: controller.isLoading
-                ? null
-                : () => controllerRead.navigateToRegister(context),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-            ),
+            onPressed: controller.isLoading ? null : () => controllerRead.navigateToRegister(context),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
             child: Text('registerAccount'.tr(context)),
           ),
         ],
@@ -374,12 +301,9 @@ class _LoginViewState extends State<_LoginView> {
     );
   }
 
-
   Widget _buildPasswordOnlyView(BuildContext context, LoginController controller, SavedAccount account) {
     final isLightMode = Theme.of(context).brightness == Brightness.light;
-    final Color itemBackgroundColor = isLightMode
-        ? Colors.white.withOpacity(0.95)
-        : Colors.white.withOpacity(0.05);
+    final Color itemBackgroundColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05);
     final colorScheme = Theme.of(context).colorScheme;
     final controllerRead = context.read<LoginController>();
 
@@ -389,26 +313,13 @@ class _LoginViewState extends State<_LoginView> {
         const SizedBox(height: 30),
         CircleAvatar(
           radius: 40,
-          backgroundImage: (account.avatarUrl != null
-              ? NetworkImage(account.avatarUrl!)
-              : null)
-          as ImageProvider?,
-          child: (account.avatarUrl == null)
-              ? const Icon(Icons.person, size: 40)
-              : null,
+          backgroundImage: (account.avatarUrl != null ? NetworkImage(account.avatarUrl!) : null) as ImageProvider?,
+          child: (account.avatarUrl == null) ? const Icon(Icons.person, size: 40) : null,
         ),
         const SizedBox(height: 12),
-        Text(
-          account.username ?? 'Unnamed User',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        Text(account.username ?? 'Unnamed User', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text(
-          account.email,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(account.email, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 40),
         Form(
           key: controller.formKey,
@@ -428,22 +339,32 @@ class _LoginViewState extends State<_LoginView> {
                   focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: const BorderSide(color: Colors.redAccent, width: 1.5)),
                 ),
                 textInputAction: TextInputAction.done,
-                onEditingComplete: controller.isLoading
-                    ? null
-                    : () => controllerRead.signIn(context),
-                validator: (value) =>
-                    controllerRead.validatePassword(context, value),
+                onEditingComplete: controller.isLoading ? null : () => controllerRead.signIn(context),
+                validator: (value) => controllerRead.validatePassword(context, value),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 8),
 
-        const SizedBox(height: 32),
+        // --- CHECKBOX CHO GIAO DIỆN 3 (Đã sửa lỗi) ---
+        CheckboxListTile(
+          title: const Text("Nhớ mật khẩu"),
+          // SỬA LỖI: Dùng biến đúng
+          value: controller.rememberPassword,
+          onChanged: (bool? newValue) {
+            // SỬA LỖI: Gọi hàm đúng
+            controllerRead.onRememberPasswordTapped(newValue);
+          },
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          activeColor: colorScheme.primary,
+        ),
+        // --------------------------------------------
 
+        const SizedBox(height: 24),
         ElevatedButton(
-          onPressed: controller.isLoading
-              ? null
-              : () => controllerRead.signIn(context),
+          onPressed: controller.isLoading ? null : () => controllerRead.signIn(context),
           style: ElevatedButton.styleFrom(
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
@@ -453,11 +374,7 @@ class _LoginViewState extends State<_LoginView> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
           ),
           child: controller.isLoading
-              ? const SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(
-                  color: Colors.white, strokeWidth: 2))
+              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
               : Text('login'.tr(context)),
         ),
       ],

@@ -67,10 +67,16 @@ dependencies:
   flutter_image_compress: ^2.4.0
   cached_network_image: ^3.4.1
 
-  #màu động
-  animate_gradient: ^0.0.4
-
+  #google api auth
   googleapis_auth: ^1.6.0
+
+  #App check
+  firebase_app_check: ^0.4.1+2
+
+  #Dữ liệu thời gian thực
+  firebase_database: ^12.1.0
+
+
 
 dev_dependencies:
   flutter_test:
@@ -95,6 +101,9 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+  shaders:
+    - lib/assets/shaders/noise_bg.frag
+
   assets:
     - lib/assets/images/
     - lib/services/localization/languagepack/

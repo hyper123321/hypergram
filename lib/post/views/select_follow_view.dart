@@ -86,7 +86,7 @@ class _SelectFollowersView extends StatelessWidget {
               final doc = followersDocs[index];
               final userData = doc.data() as Map<String, dynamic>;
               final userId = doc.id;
-              final displayName = userData['displayName'] ?? localizations.translate('anonymousUser');
+              final username = userData['username'] ?? localizations.translate('anonymousUser');
 
               // Kiểm tra xem user này có đang được chọn không
               final bool isSelected = controller.model.isSelected(userId);
@@ -99,9 +99,9 @@ class _SelectFollowersView extends StatelessWidget {
                 ),
                 child: ListTile(
                   leading: CircleAvatar(
-                    child: Text(displayName.isNotEmpty ? displayName[0].toUpperCase() : '?'),
+                    child: Text(username.isNotEmpty ? username[0].toUpperCase() : '?'),
                   ),
-                  title: Text(displayName),
+                  title: Text(username),
                   trailing: Checkbox(
                     value: isSelected,
                     onChanged: (bool? value) {

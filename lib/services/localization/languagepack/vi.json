@@ -112,7 +112,7 @@
   "profileUpdateSuccess": "Cập nhật hồ sơ thành công!",
   "errorUpdatingProfile": "Lỗi cập nhật: {e}",
   "changeAvatar": "Thay đổi ảnh đại diện",
-  "displayName": "Tên hiển thị",
+  "username": "Tên hiển thị",
   "bio": "Tiểu sử",
   "address": "Địa chỉ",
   "birthDate": "Ngày sinh",

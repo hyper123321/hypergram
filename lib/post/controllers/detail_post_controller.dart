@@ -15,7 +15,7 @@ import '/post/models/detail_post_model.dart';
 
 class DetailPostController with ChangeNotifier {
   late DetailPostModel _post;
-  String _currentUserDisplayName = "Ai đó";
+  String _currentUserusername = "Ai đó";
 
   String? get currentUserId => FirebaseAuth.instance.currentUser?.uid;
 
@@ -34,7 +34,7 @@ class DetailPostController with ChangeNotifier {
     try {
       final doc = await FirebaseFirestore.instance.collection('users').doc(currentUserId!).get();
       if (doc.exists && doc.data() != null) {
-        _currentUserDisplayName = (doc.data()! as Map<String, dynamic>)['displayName'] ?? "Ai đó";
+        _currentUserusername = (doc.data()! as Map<String, dynamic>)['username'] ?? "Ai đó";
       }
     } catch (e) {
       print("Lỗi lấy tên user: $e");
@@ -106,7 +106,7 @@ class DetailPostController with ChangeNotifier {
           .add({
         'type': type,
         'fromUserId': currentUserId,
-        'fromUsername': _currentUserDisplayName,
+        'fromUsername': _currentUserusername,
         'postId': postId,
         'commentPreview': preview,
         'timestamp': FieldValue.serverTimestamp(),

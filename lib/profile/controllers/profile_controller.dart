@@ -7,19 +7,16 @@ import '/user/views/login_view.dart'; // Import Login View mới
 import '/user/views/register_view.dart';
 import '/profile/views/edit_profile_view.dart';
 import '/follow/views/follow_view.dart';
+import '/post/views/create_post_view.dart';
 
 class ProfileController {
-  // 1. CÁC STREAM DỮ LIỆU
-
-  // Stream trạng thái đăng nhập
+  // 1. STREAMS
   Stream<User?> get authStateChanges => FirebaseAuth.instance.authStateChanges();
 
-  // Stream thông tin user từ Firestore
   Stream<DocumentSnapshot<Map<String, dynamic>>> getUserProfileStream(String uid) {
     return FirebaseFirestore.instance.collection('users').doc(uid).snapshots();
   }
 
-  // Stream danh sách bài viết của user
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserPostsStream(String uid) {
     return FirebaseFirestore.instance
         .collection('posts')
@@ -28,42 +25,29 @@ class ProfileController {
         .snapshots();
   }
 
-  // 2. CÁC HÀM ĐIỀU HƯỚNG
-
+  // 2. NAVIGATION
   void navigateToOptions(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const OptionsPage()),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const OptionsPage()));
   }
 
   void navigateToLogin(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const Login()),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const Login()));
   }
 
   void navigateToRegister(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const Register()),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const Register()));
   }
 
   void navigateToEditProfile(BuildContext context) {
-    Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const EditProfilePage())
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const EditProfilePage()));
   }
 
   void navigateToFollowPage(BuildContext context, int initialIndex) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => FollowPage(initialIndex: initialIndex),
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (context) => FollowPage(initialIndex: initialIndex)));
+  }
+
+  // Hàm chuyển đến trang đăng bài
+  void navigateToCreatePost(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const CreatePostPage()));
   }
 }

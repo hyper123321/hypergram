@@ -1,7 +1,7 @@
 // tag_friends_model.dart
 
 class TagFriendsModel {
-  // Lưu trữ: { 'userId': 'DisplayName' }
+  // Lưu trữ: { 'userId': 'username' }
   final Map<String, String> selectedUsers = {};
 
   TagFriendsModel(List<String> initiallySelectedIds) {
@@ -15,11 +15,11 @@ class TagFriendsModel {
     return selectedUsers.containsKey(userId);
   }
 
-  void toggle(String userId, String displayName) {
+  void toggle(String userId, String username) {
     if (selectedUsers.containsKey(userId)) {
       selectedUsers.remove(userId);
     } else {
-      selectedUsers[userId] = displayName;
+      selectedUsers[userId] = username;
     }
   }
 }

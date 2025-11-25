@@ -115,7 +115,7 @@
   "profileUpdateSuccess": "Profile updated successfully!",
   "errorUpdatingProfile": "Error updating profile: {e}",
   "changeAvatar": "Change avatar",
-  "displayName": "Display Name",
+  "username": "Display Name",
   "bio": "Bio",
   "address": "Address",
   "birthDate": "Birth Date",

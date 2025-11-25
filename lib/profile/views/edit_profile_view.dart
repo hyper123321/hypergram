@@ -121,7 +121,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             controller: controller.nameController,
             enabled: !controller.isSaving,
             decoration: InputDecoration(
-              labelText: 'displayName'.tr(context),
+              labelText: 'username'.tr(context),
               prefixIcon: const Icon(Icons.person_outline),
               filled: true, fillColor: itemBackgroundColor,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: BorderSide.none),

@@ -40,8 +40,8 @@ class TagFriendsController with ChangeNotifier {
   }
 
   // 3. LOGIC: Chọn/Bỏ chọn
-  void toggleSelection(String userId, String displayName) {
-    _model.toggle(userId, displayName);
+  void toggleSelection(String userId, String username) {
+    _model.toggle(userId, username);
     notifyListeners();
   }
 

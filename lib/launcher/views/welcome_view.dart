@@ -1,12 +1,12 @@
-// welcome_view.dart
+// welcome/welcome_view.dart
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:hypergram/options/views/options_view.dart';
 import '/services/localization/stringextensions.dart';
 import '/launcher/controllers/welcome_controller.dart';
-import 'package:animate_gradient/animate_gradient.dart';
 
-// --- WIDGET CHÍNH (CHA) ---
+// --- MAIN WIDGET ---
 class WelcomeView extends StatelessWidget {
   const WelcomeView({Key? key}) : super(key: key);
 
@@ -19,7 +19,7 @@ class WelcomeView extends StatelessWidget {
   }
 }
 
-// --- WIDGET PAGEVIEW CHÍNH ---
+// --- MAIN PAGEVIEW WIDGET ---
 class _WelcomePageView extends StatelessWidget {
   const _WelcomePageView({Key? key}) : super(key: key);
 
@@ -28,70 +28,161 @@ class _WelcomePageView extends StatelessWidget {
     final controller = context.watch<WelcomeController>();
 
     return Scaffold(
-      body: PageView(
-        controller: controller.pageController,
-        physics: const NeverScrollableScrollPhysics(),
-        children: const [
-          // Trang 1: Màn hình chào mừng
-          _WelcomeSplashPage(),
+      // Default white background as fallback
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: [
+          // 1. ANIMATED BACKGROUND LAYER (Positioned.fill to avoid layout errors)
+          const Positioned.fill(
+            child: _ChaoticBackground(),
+          ),
 
-          // Trang 2: Màn hình chọn ngôn ngữ
-          _LanguageSelectorInternalPage(),
+          // 2. MAIN CONTENT
+          PageView(
+            controller: controller.pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: const [
+              _WelcomeSplashPage(),
+              _LanguageSelectorInternalPage(),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-// --- PAGE 1: MÀN HÌNH CHÀO MỪNG (DÙNG animate_gradient) ---
+// --- CHAOTIC AURORA BACKGROUND WIDGET ---
+class _ChaoticBackground extends StatefulWidget {
+  const _ChaoticBackground({Key? key}) : super(key: key);
+
+  @override
+  State<_ChaoticBackground> createState() => _ChaoticBackgroundState();
+}
+
+class _ChaoticBackgroundState extends State<_ChaoticBackground>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(seconds: 30),
+      vsync: this,
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final baseColor = Theme.of(context).scaffoldBackgroundColor;
+
+    final color1 = colorScheme.primary.withOpacity(0.3);
+    final color2 = Colors.purpleAccent.withOpacity(0.25);
+    final color3 = Colors.lightBlueAccent.withOpacity(0.2);
+
+    return Stack(
+      children: [
+        Container(color: baseColor),
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final value = _controller.value;
+            final alignment = Alignment(
+              math.cos(value * 2 * math.pi) * 0.8,
+              math.sin(value * 2 * math.pi) * 0.8,
+            );
+            return Container(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: alignment,
+                  radius: 1.5,
+                  colors: [color1, Colors.transparent],
+                  stops: const [0.0, 0.7],
+                  focal: alignment,
+                  focalRadius: 0.1,
+                ),
+              ),
+            );
+          },
+        ),
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final value = _controller.value;
+            final alignment = Alignment(
+              math.sin(value * 2.0 * math.pi) * 0.9,
+              math.cos(value * 3.0 * math.pi) * 0.7,
+            );
+            return Container(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: alignment,
+                  radius: 1.8,
+                  colors: [color2, Colors.transparent],
+                  stops: const [0.0, 0.6],
+                  focal: alignment,
+                ),
+              ),
+            );
+          },
+        ),
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final value = _controller.value;
+            final alignment = Alignment(
+              -math.cos(value * 2.5 * math.pi) * 0.6,
+              -math.sin(value * 2.5 * math.pi) * 0.6,
+            );
+            return Container(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: alignment,
+                  radius: 2.0,
+                  colors: [color3, Colors.transparent],
+                  stops: const [0.0, 1.0],
+                ),
+              ),
+            );
+          },
+        ),
+        Container(color: baseColor.withOpacity(0.2)),
+      ],
+    );
+  }
+}
+
+// --- PAGE 1: WELCOME SPLASH SCREEN (FIXED LAYOUT ERROR) ---
 class _WelcomeSplashPage extends StatelessWidget {
   const _WelcomeSplashPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    // Lấy controller
-    final controller = context.read<WelcomeController>();
-
-    // Lấy thông tin kích thước và theme
+    final welcomeController = context.read<WelcomeController>();
     final screenWidth = MediaQuery.of(context).size.width;
     final colorScheme = Theme.of(context).colorScheme;
-    final scaffoldBgColor = Theme.of(context).scaffoldBackgroundColor;
     final brightness = Theme.of(context).brightness;
     final isLightMode = brightness == Brightness.light;
     final String logoAssetPath = isLightMode
         ? 'lib/assets/images/hypergram_logo_dark.png'
         : 'lib/assets/images/hypergram_logo_light.png';
 
-    // 1. MÀU SẮC
-    final List<Color> primaryColors = [
-      colorScheme.primary.withOpacity(0.6),
-      Colors.purple.shade300.withOpacity(0.4),
-      scaffoldBgColor,
-    ];
-
-    final List<Color> secondaryColors = [
-      Colors.purple.shade300.withOpacity(0.4),
-      scaffoldBgColor,
-      colorScheme.primary.withOpacity(0.6),
-    ];
-
-    // 2. ANIMATE GRADIENT
-    return AnimateGradient(
-      primaryBeginGeometry: const AlignmentDirectional(0, 1),
-      primaryEndGeometry: const AlignmentDirectional(0, 2),
-      secondaryBeginGeometry: const AlignmentDirectional(2, 0),
-      secondaryEndGeometry: const AlignmentDirectional(0, -0.8),
-      textDirectionForGeometry: TextDirection.rtl,
-      primaryColors: primaryColors,
-      secondaryColors: secondaryColors,
-
-      // Child là nội dung trang
-      child: SafeArea(
+    return SafeArea(
+      // FIX: Wrap Column in SizedBox.expand to fix Spacer() layout error
+      child: SizedBox.expand(
         child: Column(
           children: [
-            const Spacer(flex: 2),
+            const Spacer(flex: 1),
 
-            // 3. LOGO 80% CHIỀU RỘNG
+            // LOGO
             SizedBox(
               width: screenWidth * 0.8,
               child: Image.asset(
@@ -100,16 +191,17 @@ class _WelcomeSplashPage extends StatelessWidget {
               ),
             ),
 
-            const Spacer(flex: 3),
+            const Spacer(flex: 4),
 
-            // Nút "Next"
+            // NEXT BUTTON
             IconButton(
               icon: const Icon(Icons.arrow_circle_right_outlined),
-              iconSize: 60.0,
+              iconSize: 70.0,
               color: colorScheme.primary,
-              onPressed: controller.navigateToNextPage,
+              onPressed: welcomeController.navigateToNextPage,
             ),
-            const SizedBox(height: 40),
+
+            const SizedBox(height: 100),
           ],
         ),
       ),
@@ -117,57 +209,47 @@ class _WelcomeSplashPage extends StatelessWidget {
   }
 }
 
-// --- PAGE 2: MÀN HÌNH CHỌN NGÔN NGỮ (ĐÃ CẬP NHẬT APPBAR) ---
+// --- PAGE 2: LANGUAGE SELECTOR ---
 class _LanguageSelectorInternalPage extends StatelessWidget {
   const _LanguageSelectorInternalPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    // Lấy controller
     final controller = context.read<WelcomeController>();
     final selectedLanguageCode =
         context.watch<WelcomeController>().selectedLanguageCode;
-
     final colorScheme = Theme.of(context).colorScheme;
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode
-        ? Colors.white.withOpacity(0.95)
-        : Colors.white.withOpacity(0.05);
+        ? Colors.white.withOpacity(0.7)
+        : Colors.black.withOpacity(0.3);
 
     return Scaffold(
-      // 1. Áp dụng kiểu AppBar bạn muốn
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        // Giữ lại nút back thủ công vì đây là PageView
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: controller.navigateToPreviousPage,
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         ),
-        // Sử dụng tiêu đề của trang này
         title: Text(
             'welcomeSelectLanguage'.tr(context),
-            // --- CỠ CHỮ ĐÃ LÀ 18.0 ---
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18.0)
         ),
         centerTitle: true,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 1.0,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
-      // 2. Body
       body: SafeArea(
-        top: false, // AppBar đã xử lý top safe area
+        top: false,
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             children: [
-              // Tiêu đề đã được chuyển lên AppBar
-              const SizedBox(height: 16), // Thêm khoảng cách nhỏ sau AppBar
-
-              // ListView
+              const SizedBox(height: 16),
               Expanded(
                 child: ListView(
                   children: [
-                    // Nút chọn ngôn ngữ hệ thống
                     _buildLanguageTile(
                       context,
                       'systemLanguage'.tr(context),
@@ -177,8 +259,6 @@ class _LanguageSelectorInternalPage extends StatelessWidget {
                       itemBackgroundColor,
                           () => controller.onLanguageSelected(context, 'system'),
                     ),
-
-                    // Danh sách các ngôn ngữ khác
                     ...OptionsPage.languageMap.entries.map((entry) {
                       return _buildLanguageTile(
                         context,
@@ -193,8 +273,6 @@ class _LanguageSelectorInternalPage extends StatelessWidget {
                   ],
                 ),
               ),
-
-              // Nút "Tiếp tục"
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
@@ -202,11 +280,9 @@ class _LanguageSelectorInternalPage extends StatelessWidget {
                   foregroundColor: colorScheme.onPrimary,
                   shape: const StadiumBorder(),
                 ),
-                onPressed: () =>
-                    controller.onContinuePressed(context),
+                onPressed: () => controller.onContinuePressed(context),
                 child: Text('continue'.tr(context),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 16)),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
               ),
             ],
           ),
@@ -215,7 +291,6 @@ class _LanguageSelectorInternalPage extends StatelessWidget {
     );
   }
 
-  // Widget helper để vẽ 1 ô chọn ngôn ngữ
   Widget _buildLanguageTile(
       BuildContext context,
       String title,
@@ -229,6 +304,7 @@ class _LanguageSelectorInternalPage extends StatelessWidget {
       decoration: BoxDecoration(
         color: itemBackgroundColor,
         borderRadius: BorderRadius.circular(12.0),
+        border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1) : null,
       ),
       child: ListTile(
         leading: Icon(icon ?? Icons.language),
