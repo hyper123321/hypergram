@@ -44,6 +44,7 @@ class _SearchViewBody extends StatelessWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
 
+      // 1. APP BAR
       appBar: AppBar(
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
@@ -70,44 +71,47 @@ class _SearchViewBody extends StatelessWidget {
             isDense: true,
           ),
         ),
-        bottom: (controller.query.isNotEmpty && controller.tabController != null)
-            ? PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: Container(
-            height: 45,
-            margin: const EdgeInsets.symmetric(vertical: 8.0),
-            alignment: Alignment.centerLeft,
-            child: TabBar(
-              controller: controller.tabController,
-              isScrollable: false,
-              labelPadding: EdgeInsets.zero,
-              indicator: BoxDecoration(
-                color: colorScheme.primary,
-                borderRadius: BorderRadius.circular(20.0),
-              ),
-              indicatorSize: TabBarIndicatorSize.label,
-              labelColor: colorScheme.onPrimary,
-              unselectedLabelColor: colorScheme.onSurfaceVariant,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 16),
-              overlayColor: MaterialStateProperty.all(Colors.transparent),
-              tabs: [
-                _buildFixedSizeTab(context, 'Tất cả'),
-                _buildFixedSizeTab(context, 'Người dùng'),
-                _buildFixedSizeTab(context, 'Bài đăng'),
-                _buildFixedSizeTab(context, 'Ảnh'),
-              ],
-            ),
-          ),
-        )
-            : null,
       ),
 
       body: Column(
         children: [
+          // 2. TAB BAR (Tách rời, nằm dưới AppBar)
+          if (controller.query.isNotEmpty && controller.tabController != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(vertical: 8.0),
+              child: TabBar(
+                controller: controller.tabController,
+                isScrollable: false, // Chia đều 4 cột
+                labelPadding: EdgeInsets.zero,
+
+                indicator: BoxDecoration(
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(20.0),
+                ),
+                indicatorSize: TabBarIndicatorSize.label,
+
+                labelColor: colorScheme.onPrimary,
+                unselectedLabelColor: colorScheme.onSurfaceVariant,
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+                overlayColor: MaterialStateProperty.all(Colors.transparent),
+
+                tabs: [
+                  _buildFixedSizeTab(context, 'Tất Cả'),
+                  _buildFixedSizeTab(context, 'Người dùng'),
+                  _buildFixedSizeTab(context, 'Bài đăng'),
+                  _buildFixedSizeTab(context, 'Ảnh'),
+                ],
+              ),
+            ),
+
+          // 3. BODY CONTENT
           Expanded(
             child: controller.query.isEmpty
+            // CASE A: MẶC ĐỊNH (Lịch sử + Gợi ý)
                 ? _DefaultView(itemBackgroundColor: itemBackgroundColor)
+            // CASE B: KẾT QUẢ TÌM KIẾM
                 : (controller.tabController != null
                 ? TabBarView(
               controller: controller.tabController,
@@ -125,12 +129,12 @@ class _SearchViewBody extends StatelessWidget {
     );
   }
 
+  // Helper Tab
   Widget _buildFixedSizeTab(BuildContext context, String text) {
     final double screenWidth = MediaQuery.of(context).size.width;
-    final double tabContentWidth = screenWidth * 0.225;
-
+    final double tabContentWidth = screenWidth * 0.20;
     return Tab(
-      height: 36,
+      height: 32,
       child: Container(
         width: tabContentWidth,
         alignment: Alignment.center,
@@ -175,9 +179,7 @@ class _DefaultView extends StatelessWidget {
           if (controller.searchHistory.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24.0),
-              child: Center(
-                child: Text("Không có lịch sử tìm kiếm", style: TextStyle(fontSize: 16, color: Colors.grey)),
-              ),
+              child: Center(child: Text("Không có lịch sử tìm kiếm", style: TextStyle(fontSize: 16, color: Colors.grey))),
             )
           else
             ListView.builder(
@@ -228,7 +230,6 @@ class _DefaultView extends StatelessWidget {
                   if (!allUsersSnapshot.hasData) return const SizedBox();
 
                   var allDocs = allUsersSnapshot.data!.docs;
-
                   var filteredDocs = allDocs.where((doc) {
                     if (controllerRead.currentUserId == null) return true;
                     return doc.id != controllerRead.currentUserId && !myFollowingIds.contains(doc.id);
@@ -243,9 +244,7 @@ class _DefaultView extends StatelessWidget {
                       final List<dynamic> friendsOfFriend = friendData['friends'] ?? [];
                       for (var potentialId in friendsOfFriend) {
                         if (potentialId != controllerRead.currentUserId && !myFollowingIds.contains(potentialId)) {
-                          if (!mutualConnections.containsKey(potentialId)) {
-                            mutualConnections[potentialId] = [];
-                          }
+                          if (!mutualConnections.containsKey(potentialId)) { mutualConnections[potentialId] = []; }
                           mutualConnections[potentialId]!.add(friendName);
                         }
                       }
@@ -273,19 +272,15 @@ class _DefaultView extends StatelessWidget {
                       final data = doc.data() as Map<String, dynamic>;
                       final userId = doc.id;
 
-                      // --- SỬA LOGIC SUBTITLE ---
                       String subtitle = "Gợi ý cho bạn";
                       List<String>? mutuals = mutualConnections[userId];
                       if (mutuals != null && mutuals.isNotEmpty) {
                         if (mutuals.length == 1) {
-                          // Trường hợp 1 người
                           subtitle = "${mutuals[0]} đã theo dõi";
                         } else {
-                          // Trường hợp >= 2 người: Tên người đầu + (tổng - 1)
                           subtitle = "${mutuals[0]} và ${mutuals.length - 1} người khác đã theo dõi";
                         }
                       }
-                      // -------------------------
 
                       return _UserListTile(
                         docId: userId,
@@ -325,28 +320,21 @@ class _AllTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Người dùng', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          StreamBuilder<QuerySnapshot>(
+          StreamBuilder<List<DocumentSnapshot>>(
             stream: controllerRead.searchUsersStream(query, limit: 3),
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const SizedBox();
-              final docs = snapshot.data!.docs;
+              final docs = snapshot.data!;
               if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('Không tìm thấy.', style: TextStyle(fontSize: 16, color: Colors.grey))));
-
               return ListView.builder(
                 shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 itemCount: docs.length, padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemBuilder: (context, index) {
-                  // Trong tab search này vẫn có thể áp dụng logic subtitle nhưng sẽ cần truyền mutual connection
-                  // Ở đây giữ đơn giản là hiển thị email hoặc subtitle rỗng nếu cần
-                  return _UserListTile(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['username'] ?? 'User'));
-                },
+                itemBuilder: (context, index) => _UserListTile(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['username'] ?? 'User')),
               );
             },
           ),
-
           Center(child: TextButton(onPressed: () => controllerRead.animateToTab(1), child: const Text('Xem thêm người dùng', style: TextStyle(fontSize: 15)))),
           const Divider(thickness: 1, color: Colors.grey),
-
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Bài đăng', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
           StreamBuilder<QuerySnapshot>(
             stream: controllerRead.searchPostsStream(query, limit: 10),
@@ -377,12 +365,12 @@ class _PeopleTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controllerRead = context.read<app_search.SearchController>();
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<DocumentSnapshot>>(
       stream: controllerRead.searchUsersStream(query, limit: 20),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return const Center(child: Text('Không tìm thấy người dùng.', style: TextStyle(fontSize: 16, color: Colors.grey)));
+        final docs = snapshot.data!;
+        if (docs.isEmpty) return const Center(child: Text('Không tìm thấy.', style: TextStyle(fontSize: 16, color: Colors.grey)));
         return ListView.builder(
           itemCount: docs.length, padding: const EdgeInsets.all(16),
           itemBuilder: (context, index) => _UserListTile(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['username'] ?? 'User')),
@@ -406,7 +394,7 @@ class _PostsTab extends StatelessWidget {
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return const Center(child: Text('Không tìm thấy bài viết.', style: TextStyle(fontSize: 16, color: Colors.grey)));
+        if (docs.isEmpty) return const Center(child: Text('Không tìm thấy.', style: TextStyle(fontSize: 16, color: Colors.grey)));
         return ListView.builder(
           padding: const EdgeInsets.all(16), itemCount: docs.length,
           itemBuilder: (context, index) => _PostCard(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['content'] ?? '')),
@@ -475,10 +463,7 @@ class _UserListTile extends StatelessWidget {
         title: Text(data['username'] ?? 'No Name', style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitleOverride ?? data['email'] ?? ''),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-        onTap: () {
-          onTapCallback();
-          Navigator.push(context, MaterialPageRoute(builder: (context) => FollowProfilePage(targetUserId: docId)));
-        },
+        onTap: onTapCallback,
       ),
     );
   }

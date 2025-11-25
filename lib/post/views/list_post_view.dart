@@ -1,12 +1,8 @@
-// list_post_view.dart
+// post/views/list_post_view.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
-
-// --- SỬA IMPORT ---
-import '/post/controllers/post_functions_controller.dart'; // Đổi từ postfunction.dart
-// -----------------
 
 import '/post/views/detail_post_view.dart';
 import '/post/views/media_view_page.dart';
@@ -17,121 +13,123 @@ import 'package:hypergram/services/localization/applocalizations.dart';
 import 'package:hypergram/services/localization/stringextensions.dart';
 import 'package:hypergram/services/utils/toastutil.dart';
 
-import '/post/controllers/post_controller.dart';
-import '/post/models/post_model.dart';
+import '../controllers/post_controller.dart';
+import '../controllers/post_functions_controller.dart';
+import '../models/post_model.dart';
 
-// ==================================================================
-// 1. WIDGET: POST LIST (DANH SÁCH BÀI ĐĂNG)
-// ==================================================================
-class PostList extends StatefulWidget {
+class PostList extends StatelessWidget {
   const PostList({Key? key}) : super(key: key);
 
   @override
-  State<PostList> createState() => _PostListState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => PostController(),
+      child: const _PostListView(),
+    );
+  }
 }
 
-class _PostListState extends State<PostList> {
-  late PostController _controller;
+class _PostListView extends StatefulWidget {
+  const _PostListView({Key? key}) : super(key: key);
+
+  @override
+  State<_PostListView> createState() => _PostListViewState();
+}
+
+class _PostListViewState extends State<_PostListView> {
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _controller = PostController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<PostController>().initPosts();
+    });
+
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+      context.read<PostController>().loadMorePosts();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, authSnapshot) {
-        final currentUserId = authSnapshot.data?.uid;
+    final controller = context.watch<PostController>();
 
-        if (currentUserId != null) {
-          // Lấy danh sách bạn bè để lọc Privacy
-          return StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance.collection('users').doc(currentUserId).snapshots(),
-              builder: (context, userSnapshot) {
-                List<String> myFollowingIds = [];
-                if (userSnapshot.hasData && userSnapshot.data!.exists) {
-                  myFollowingIds = List<String>.from((userSnapshot.data!.data() as Map<String, dynamic>?)?['friends'] ?? []);
-                }
-                return _buildPostQuery(context, myFollowingIds);
-              }
-          );
-        }
-        // Guest Mode
-        return _buildPostQuery(context, []);
-      },
-    );
-  }
+    if (controller.isLoading && controller.posts.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-  Widget _buildPostQuery(BuildContext context, List<String> myFollowingIds) {
-    // Query gốc: Lấy tất cả các loại có thể xem (Public, Follower, Private)
-    // Logic lọc chi tiết sẽ nằm ở Controller
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
-        .collection('posts')
-        .where('privacy', whereIn: ['public', 'followers', 'private'])
-        .orderBy('createdAt', descending: true);
+    if (controller.posts.isEmpty && !controller.isLoading) {
+      return RefreshIndicator(
+        onRefresh: () => controller.refreshPosts(),
+        child: ListView(
+          children: [
+            SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+            Center(child: Text('noPostsYet'.tr(context))),
+          ],
+        ),
+      );
+    }
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: query.snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: Padding(padding: EdgeInsets.all(32.0), child: CircularProgressIndicator()));
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text('errorLoadPosts'.tr(context)));
-        }
-
-        final allDocs = snapshot.data?.docs ?? [];
-
-        // GỌI CONTROLLER ĐỂ LỌC BÀI VIẾT
-        final filteredDocs = _controller.filterPosts(allDocs, myFollowingIds);
-
-        if (filteredDocs.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: () async { await Future.delayed(const Duration(seconds: 1)); },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-                Center(child: Text('noPostsYet'.tr(context))),
-              ],
-            ),
-          );
-        }
-
-        return RefreshIndicator(
-          onRefresh: () async { await Future.delayed(const Duration(seconds: 1)); },
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-            itemCount: filteredDocs.length,
-            itemBuilder: (context, index) {
-              return PostItem(
-                  postSnapshot: filteredDocs[index],
-                  controller: _controller // Truyền controller xuống
+    return RefreshIndicator(
+      onRefresh: () => controller.refreshPosts(),
+      child: ListView.builder(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        itemCount: controller.posts.length + 1,
+        itemBuilder: (context, index) {
+          if (index == controller.posts.length) {
+            if (controller.isLoadingMore) {
+              return const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Center(child: CircularProgressIndicator()),
               );
-            },
-          ),
-        );
-      },
+            }
+            if (!controller.hasMore && controller.posts.isNotEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Center(child: Text("Đã hiển thị hết bài viết", style: TextStyle(color: Colors.grey))),
+              );
+            }
+            return const SizedBox.shrink();
+          }
+
+          return PostItem(
+            postSnapshot: controller.posts[index],
+            controller: controller,
+          );
+        },
+      ),
     );
   }
 }
 
-
 // ==================================================================
-// 2. WIDGET: POST ITEM (MỘT BÀI ĐĂNG)
+// POST ITEM (ĐÃ SỬA LỖI: Controller là tùy chọn)
 // ==================================================================
 class PostItem extends StatefulWidget {
   final DocumentSnapshot<Map<String, dynamic>> postSnapshot;
-  final PostController? controller; // Controller được truyền vào (optional)
+
+  // --- SỬA: Thêm dấu ? để cho phép null ---
+  final PostController? controller;
+  // ---------------------------------------
 
   const PostItem({
     Key? key,
     required this.postSnapshot,
-    this.controller,
+    this.controller, // Không còn required
   }) : super(key: key);
 
   @override
@@ -139,10 +137,8 @@ class PostItem extends StatefulWidget {
 }
 
 class _PostItemState extends State<PostItem> {
-  late PostController _controller;
+  late PostController _controller; // Biến nội bộ
   late PageController _pageController;
-
-  // Local state cho UI mượt
   late PostModel _post;
   int _likeCount = 0;
   bool _isLiked = false;
@@ -151,17 +147,19 @@ class _PostItemState extends State<PostItem> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? PostController(); // Sử dụng controller có sẵn hoặc tạo mới
+
+    // --- SỬA: Nếu widget.controller null thì tự tạo mới ---
+    _controller = widget.controller ?? PostController();
+    // -----------------------------------------------------
+
     _controller.fetchCurrentUsername();
     _pageController = PageController();
-
-    _updateLocalStateFromSnapshot();
+    _updateLocalState();
   }
 
-  void _updateLocalStateFromSnapshot() {
+  void _updateLocalState() {
     _post = PostModel.fromSnapshot(widget.postSnapshot);
     _likeCount = _post.likes.length;
-    // Kiểm tra like
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     _isLiked = currentUid != null && _post.likes.contains(currentUid);
   }
@@ -171,7 +169,7 @@ class _PostItemState extends State<PostItem> {
     super.didUpdateWidget(oldWidget);
     if (widget.postSnapshot != oldWidget.postSnapshot) {
       setState(() {
-        _updateLocalStateFromSnapshot();
+        _updateLocalState();
       });
     }
   }
@@ -182,12 +180,10 @@ class _PostItemState extends State<PostItem> {
     super.dispose();
   }
 
-  // Hàm xử lý Like (Optimistic UI)
   Future<void> _handleLike() async {
     final previousLiked = _isLiked;
     final previousCount = _likeCount;
 
-    // 1. Cập nhật UI ngay lập tức
     setState(() {
       if (_isLiked) {
         _likeCount--;
@@ -198,11 +194,10 @@ class _PostItemState extends State<PostItem> {
       }
     });
 
-    // 2. Gọi Controller xử lý DB
     try {
+      // Dùng biến nội bộ _controller thay vì widget.controller
       await _controller.toggleLike(context, _post, previousLiked);
     } catch (e) {
-      // Revert nếu lỗi
       if (mounted) {
         setState(() {
           _likeCount = previousCount;
@@ -212,7 +207,6 @@ class _PostItemState extends State<PostItem> {
     }
   }
 
-  // Hàm hiển thị Option Sheet
   void _showPostOptionsSheet() {
     final currentUser = FirebaseAuth.instance.currentUser;
     final bool isOwner = (currentUser?.uid == _post.userId);
@@ -241,34 +235,21 @@ class _PostItemState extends State<PostItem> {
               const SizedBox(height: 16),
 
               if (isOwner) ...[
-                // SỬA: PostFunctionsController.editPost
-                _buildOptionItem(icon: Icons.edit_outlined, text: "Chỉnh sửa bài viết",
-                    onTap: () => PostFunctionsController.editPost(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
-                // SỬA: PostFunctionsController.changeStatus
-                _buildOptionItem(icon: Icons.privacy_tip_outlined, text: "Thay đổi trạng thái",
-                    onTap: () => PostFunctionsController.changeStatus(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                _buildOptionItem(icon: Icons.edit_outlined, text: "Chỉnh sửa bài viết", onTap: () => PostFunctionsController.editPost(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                _buildOptionItem(icon: Icons.privacy_tip_outlined, text: "Thay đổi trạng thái", onTap: () => PostFunctionsController.changeStatus(context), bgColor: itemBackgroundColor, colorScheme: colorScheme),
               ],
 
               if (currentUser != null)
-              // SỬA: PostFunctionsController.savePost
-                _buildOptionItem(icon: Icons.bookmark_border_outlined, text: "Lưu bài viết",
-                    onTap: () => PostFunctionsController.savePost(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                _buildOptionItem(icon: Icons.bookmark_border_outlined, text: "Lưu bài viết", onTap: () => PostFunctionsController.savePost(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (_post.content.isNotEmpty)
-              // SỬA: PostFunctionsController.copyText
-                _buildOptionItem(icon: Icons.copy_outlined, text: "Sao chép văn bản",
-                    onTap: () => PostFunctionsController.copyText(context, _post.content), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                _buildOptionItem(icon: Icons.copy_outlined, text: "Sao chép văn bản", onTap: () => PostFunctionsController.copyText(context, _post.content), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (_post.imageUrls.isNotEmpty)
-              // SỬA: PostFunctionsController.downloadImage
-                _buildOptionItem(icon: Icons.download_outlined, text: "Tải xuống hình ảnh",
-                    onTap: () => PostFunctionsController.downloadImage(context, _post.imageUrls), bgColor: itemBackgroundColor, colorScheme: colorScheme),
+                _buildOptionItem(icon: Icons.download_outlined, text: "Tải xuống hình ảnh", onTap: () => PostFunctionsController.downloadImage(context, _post.imageUrls), bgColor: itemBackgroundColor, colorScheme: colorScheme),
 
               if (isOwner)
-                _buildOptionItem(icon: Icons.delete_outline, text: "Xóa bài viết",
-                    // SỬA: PostFunctionsController.handleDelete
-                    onTap: () => PostFunctionsController.handleDelete(context, _post.id),
-                    bgColor: itemBackgroundColor, colorScheme: colorScheme, textColor: Colors.redAccent, iconColor: Colors.redAccent),
+                _buildOptionItem(icon: Icons.delete_outline, text: "Xóa bài viết", onTap: () => PostFunctionsController.handleDelete(context, _post.id), bgColor: itemBackgroundColor, colorScheme: colorScheme, textColor: Colors.redAccent, iconColor: Colors.redAccent),
             ],
           ),
         );
@@ -302,6 +283,27 @@ class _PostItemState extends State<PostItem> {
     );
   }
 
+  Widget _buildPrivacyIndicator(String privacy) {
+    IconData icon;
+    Color color;
+    final Color defaultColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    switch (privacy) {
+      case 'followers': icon = Icons.group_outlined; color = Colors.green; break;
+      case 'private': icon = Icons.lock_outline; color = Colors.redAccent; break;
+      case 'public': default: icon = Icons.public_outlined; color = Colors.blue; break;
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6.0),
+          child: Text('•', style: TextStyle(fontSize: 12, color: defaultColor, fontWeight: FontWeight.bold)),
+        ),
+        Icon(icon, size: 14, color: color),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -320,10 +322,8 @@ class _PostItemState extends State<PostItem> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: Avatar, Name, Privacy, Option
             Row(
               children: [
-                // User Avatar
                 StreamBuilder<DocumentSnapshot>(
                     stream: FirebaseFirestore.instance.collection('users').doc(_post.userId).snapshots(),
                     builder: (context, userSnapshot) {
@@ -363,14 +363,12 @@ class _PostItemState extends State<PostItem> {
             ),
 
             const SizedBox(height: 12),
-            // Content Text
             if (_post.content.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12.0),
                 child: Text(_post.content, style: const TextStyle(fontSize: 15)),
               ),
 
-            // Images
             if (_post.imageUrls.isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(8.0),
@@ -403,9 +401,7 @@ class _PostItemState extends State<PostItem> {
                             ),
                           );
                         },
-                        onPageChanged: (int page) {
-                          setState(() { _currentPage = page; });
-                        },
+                        onPageChanged: (int page) => setState(() { _currentPage = page; }),
                       ),
                       if (_post.imageUrls.length > 1)
                         Positioned(
@@ -422,8 +418,6 @@ class _PostItemState extends State<PostItem> {
               ),
 
             const SizedBox(height: 12),
-
-            // Like Count
             if (_likeCount > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
@@ -435,47 +429,26 @@ class _PostItemState extends State<PostItem> {
                   ],
                 ),
               ),
-
-            // Action Buttons
             Row(
               children: [
-                Expanded(
-                  flex: 5,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _handleLike,
-                      icon: Icon(_isLiked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 20, color: _isLiked ? colorScheme.primary : defaultActionColor),
-                      label: Text('like'.tr(context), style: TextStyle(color: _isLiked ? colorScheme.primary : defaultActionColor), overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 6,
-                  child: Align(
-                    alignment: Alignment.center,
-                    child: TextButton.icon(
-                      onPressed: () => _showCommentWindow(),
-                      icon: Icon(Icons.comment_outlined, size: 20, color: defaultActionColor),
-                      label: Text('comment'.tr(context), style: TextStyle(color: defaultActionColor), overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 5,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: (){ /* Share Logic */ },
-                      icon: Icon(Icons.share_outlined, size: 20, color: defaultActionColor),
-                      label: Text('share'.tr(context), style: TextStyle(color: defaultActionColor), overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
+                Expanded(flex: 5, child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                  onPressed: _handleLike,
+                  icon: Icon(_isLiked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 20, color: _isLiked ? colorScheme.primary : defaultActionColor),
+                  label: Text('like'.tr(context), style: TextStyle(color: _isLiked ? colorScheme.primary : defaultActionColor), overflow: TextOverflow.ellipsis),
+                ))),
+                Expanded(flex: 6, child: Align(alignment: Alignment.center, child: TextButton.icon(
+                  onPressed: () => _showCommentWindow(),
+                  icon: Icon(Icons.comment_outlined, size: 20, color: defaultActionColor),
+                  label: Text('comment'.tr(context), style: TextStyle(color: defaultActionColor), overflow: TextOverflow.ellipsis),
+                ))),
+                Expanded(flex: 5, child: Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: (){ },
+                  icon: Icon(Icons.share_outlined, size: 20, color: defaultActionColor),
+                  label: Text('share'.tr(context), style: TextStyle(color: defaultActionColor), overflow: TextOverflow.ellipsis),
+                ))),
               ],
             ),
 
-            // Comment Preview
             _CommentPreviewSection(
               postId: _post.id,
               commentCount: _post.commentCount,
@@ -490,33 +463,8 @@ class _PostItemState extends State<PostItem> {
       ),
     );
   }
-
-  Widget _buildPrivacyIndicator(String privacy) {
-    IconData icon;
-    Color color;
-    final Color defaultColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    switch (privacy) {
-      case 'followers': icon = Icons.group_outlined; color = Colors.green; break;
-      case 'private': icon = Icons.lock_outline; color = Colors.redAccent; break;
-      case 'public': default: icon = Icons.public_outlined; color = Colors.blue; break;
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6.0),
-          child: Text('•', style: TextStyle(fontSize: 12, color: defaultColor, fontWeight: FontWeight.bold)),
-        ),
-        Icon(icon, size: 14, color: color),
-      ],
-    );
-  }
 }
 
-
-// ==================================================================
-// 3. WIDGET: COMMENT PREVIEW (GIỮ NGUYÊN NHƯ CŨ NHƯNG GỌN HƠN)
-// ==================================================================
 class _CommentPreviewSection extends StatelessWidget {
   final String postId;
   final int commentCount;
@@ -567,7 +515,6 @@ class _CommentPreviewSection extends StatelessWidget {
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const SizedBox.shrink();
 
               final docs = snapshot.data!.docs;
-              // Tìm comment nhiều like nhất
               docs.sort((a, b) {
                 int likesA = (a.data() as Map<String, dynamic>)['likes']?.length ?? 0;
                 int likesB = (b.data() as Map<String, dynamic>)['likes']?.length ?? 0;

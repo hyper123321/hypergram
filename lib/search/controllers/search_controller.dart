@@ -12,7 +12,7 @@ class SearchController with ChangeNotifier {
   TabController? tabController;
 
   static const String _historyKey = 'search_history';
-  static const int _historyLimit = 7; // Giới hạn 7 theo yêu cầu
+  static const int _historyLimit = 7;
 
   // Getters
   String get query => _model.query;
@@ -31,7 +31,7 @@ class SearchController with ChangeNotifier {
     _loadHistory();
   }
 
-  // 2. LOGIC LỊCH SỬ (ĐÃ CẬP NHẬT GIỚI HẠN 7)
+  // 2. LOGIC LỊCH SỬ
   Future<void> _loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
     _model.searchHistory = prefs.getStringList(_historyKey) ?? [];
@@ -43,18 +43,14 @@ class SearchController with ChangeNotifier {
     await prefs.setStringList(_historyKey, _model.searchHistory);
   }
 
-  // Hàm lưu tên người dùng hoặc từ khóa vào lịch sử
   void addToHistory(String text) {
     if (text.trim().isEmpty) return;
-
-    _model.searchHistory.remove(text); // Xóa nếu trùng để đưa lên đầu
+    _model.searchHistory.remove(text);
     _model.searchHistory.insert(0, text);
 
-    // Giới hạn số lượng
     if (_model.searchHistory.length > _historyLimit) {
       _model.searchHistory = _model.searchHistory.sublist(0, _historyLimit);
     }
-
     _saveHistory();
     notifyListeners();
   }
@@ -79,56 +75,84 @@ class SearchController with ChangeNotifier {
   }
 
   void onSubmitted(String value) {
-    // Không lưu lịch sử ở đây nữa, chỉ lưu khi ấn vào kết quả (theo yêu cầu)
+    // Không lưu lịch sử ở đây, chỉ lưu khi tap vào kết quả
     focusNode.unfocus();
   }
 
   void onHistoryItemTapped(String text) {
     searchInputController.text = text;
     _model.query = text;
-    // Khi ấn vào lịch sử thì đưa nó lên đầu lại
     addToHistory(text);
-    // focusNode.unfocus(); // Có thể giữ focus hoặc không tùy trải nghiệm
   }
 
   void animateToTab(int index) {
     tabController?.animateTo(index);
   }
 
-  // 4. STREAMS TÌM KIẾM
-  Stream<QuerySnapshot> searchUsersStream(String query, {int limit = 20}) {
-    if (query.isEmpty) return const Stream.empty();
+  // 4. STREAMS TÌM KIẾM (ĐÃ TÍCH HỢP LOGIC LỌC BLOCK)
 
-    // SỬA: Tìm theo 'username' thay vì 'username'
+  // Stream tìm người dùng (Có lọc chặn)
+  Stream<List<DocumentSnapshot>> searchUsersStream(String query, {int limit = 20}) {
+    if (query.isEmpty) return Stream.value([]);
+
     return FirebaseFirestore.instance
         .collection('users')
         .where('username', isGreaterThanOrEqualTo: query)
-        .where('username', isLessThan: query + 'z')
+        .where('username', isLessThan: '$query\uf8ff') // Ký tự kết thúc unicode chuẩn hơn 'z'
         .limit(limit)
-        .snapshots();
+        .snapshots()
+        .asyncMap((snapshot) async {
+      if (currentUserId == null) return snapshot.docs;
+
+      // B1: Lấy danh sách mình chặn
+      final myDoc = await FirebaseFirestore.instance.collection('users').doc(currentUserId).get();
+      final myData = myDoc.data();
+      final List<dynamic> myBlockedList = (myData != null && myData['blockedUsers'] != null)
+          ? myData['blockedUsers']
+          : [];
+
+      // B2: Lọc kết quả
+      return snapshot.docs.where((doc) {
+        final otherUserId = doc.id;
+        // Không hiện bản thân
+        if (otherUserId == currentUserId) return false;
+
+        final otherData = doc.data(); // Firestore snapshot trả về Map<String, dynamic>
+        final List<dynamic> theirBlockedList = otherData['blockedUsers'] ?? [];
+
+        // Nếu mình chặn họ -> Ẩn
+        if (myBlockedList.contains(otherUserId)) return false;
+
+        // Nếu họ chặn mình -> Ẩn
+        if (theirBlockedList.contains(currentUserId)) return false;
+
+        return true;
+      }).toList();
+    });
   }
 
+  // Stream tìm bài viết (Chưa lọc chặn ở mức query text,
+  // nhưng thường bài viết cũng nên lọc theo privacy/block.
+  // Tạm thời giữ nguyên query content cơ bản)
   Stream<QuerySnapshot> searchPostsStream(String query, {int limit = 20}) {
     if (query.isEmpty) return const Stream.empty();
     return FirebaseFirestore.instance
         .collection('posts')
         .where('content', isGreaterThanOrEqualTo: query)
-        .where('content', isLessThan: query + 'z')
+        .where('content', isLessThan: '$query\uf8ff')
         .limit(limit)
         .snapshots();
   }
 
-  // 5. STREAMS CHO PHẦN GỢI Ý (SUGGESTIONS)
-
-  // Lấy user hiện tại để tính toán bạn chung
+  // 5. STREAMS CHO PHẦN GỢI Ý (BẠN CỦA BẠN)
   Stream<DocumentSnapshot>? getCurrentUserStream() {
     if (currentUserId == null) return null;
     return FirebaseFirestore.instance.collection('users').doc(currentUserId).snapshots();
   }
 
-  // Lấy tất cả user để lọc
+  // Lấy danh sách user để tính toán gợi ý (Limit 50 để tối ưu)
   Stream<QuerySnapshot> getAllUsersStream() {
-    return FirebaseFirestore.instance.collection('users').limit(50).snapshots(); // Limit 50 để tối ưu, client sẽ lọc lấy 10
+    return FirebaseFirestore.instance.collection('users').limit(50).snapshots();
   }
 
   @override

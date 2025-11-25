@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/messages_model.dart';
 import '../views/chat_view.dart';
-import '../views/message_search_view.dart'; // Import View mới
+import '../views/message_search_view.dart';
 
 class MessagesController {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -13,26 +13,42 @@ class MessagesController {
 
   String? get currentUserId => _auth.currentUser?.uid;
 
+  // 1. STREAMS
   Stream<QuerySnapshot> getFriendsListStream() {
     if (currentUserId == null) return const Stream.empty();
     return _firestore.collection('users').doc(currentUserId).collection('friends').snapshots();
   }
 
-  Future<MessageFriendModel?> getUserDetail(String friendId) async {
+  Stream<DocumentSnapshot> getCurrentUserStream() {
+    if (currentUserId == null) return const Stream.empty();
+    return _firestore.collection('users').doc(currentUserId).snapshots();
+  }
+
+  Stream<QuerySnapshot> getAllUsersStream() {
+    return _firestore.collection('users').limit(50).snapshots();
+  }
+
+  // 2. FUTURE
+  Future<MessageUserModel?> getUserDetail(String userId) async {
     try {
-      final doc = await _firestore.collection('users').doc(friendId).get();
+      final doc = await _firestore.collection('users').doc(userId).get();
       if (doc.exists) {
-        return MessageFriendModel.fromDocument(doc);
+        return MessageUserModel.fromDocument(doc);
       }
     } catch (e) {
-      print("Lỗi lấy thông tin: $e");
+      print("Lỗi lấy thông tin user: $e");
     }
     return null;
   }
 
-  void navigateToChat(BuildContext context, MessageFriendModel friend) {
+  // 3. NAVIGATION
+
+  // --- HÀM ĐÃ SỬA: Nhận vào MessageUserModel ---
+  void navigateToChat(BuildContext context, MessageUserModel user) {
     if (currentUserId == null) return;
-    List<String> ids = [currentUserId!, friend.uid];
+
+    // Tạo ID phòng chat
+    List<String> ids = [currentUserId!, user.uid];
     ids.sort();
     String chatRoomId = ids.join("_");
 
@@ -41,14 +57,33 @@ class MessagesController {
       MaterialPageRoute(
         builder: (context) => ChatPage(
           chatRoomId: chatRoomId,
-          receiverName: friend.username,
-          receiverId: friend.uid,
+          receiverName: user.username,
+          receiverId: user.uid,
+        ),
+      ),
+    );
+  }
+  // ---------------------------------------------
+
+  // Hàm hỗ trợ gọi nhanh bằng ID và Tên (nếu cần dùng ở nơi khác chưa có Model)
+  void navigateToChatById(BuildContext context, String uid, String name) {
+    if (currentUserId == null) return;
+    List<String> ids = [currentUserId!, uid];
+    ids.sort();
+    String chatRoomId = ids.join("_");
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatPage(
+          chatRoomId: chatRoomId,
+          receiverName: name,
+          receiverId: uid,
         ),
       ),
     );
   }
 
-  // Hàm điều hướng sang trang tìm kiếm tin nhắn
   void navigateToMessageSearch(BuildContext context) {
     Navigator.push(
       context,
