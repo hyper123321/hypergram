@@ -1,86 +1,84 @@
-// forget_password_controller.dart
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '/services/localization/stringextensions.dart';
+import 'package:hypergram/services/mail/email_sender.dart';
 
 class ForgetPasswordController with ChangeNotifier {
-  // 1. STATE
-  final emailController = TextEditingController();
-  bool _isSending = false;
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController otpController = TextEditingController();
 
-  // 2. GETTERS
+  bool _isSending = false;
   bool get isSending => _isSending;
 
-  // 3. LOGIC GỬI EMAIL
-  Future<void> sendResetEmail(BuildContext context) async {
-    FocusScope.of(context).unfocus();
-    final email = emailController.text.trim();
+  bool _isVerifying = false;
+  bool get isVerifying => _isVerifying;
 
-    // Validate Email
-    if (email.isEmpty || !RegExp(r'\S+@\S+\.\S+').hasMatch(email)) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('pleaseEnterValidEmail'.tr(context)),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+  bool _otpSent = false;
+  bool get otpSent => _otpSent;
+
+  String? _generatedOtp;
+
+  void _setSending(bool value) {
+    _isSending = value;
+    notifyListeners();
+  }
+
+  void _setVerifying(bool value) {
+    _isVerifying = value;
+    notifyListeners();
+  }
+
+  Future<void> sendOtp(BuildContext context) async {
+    if (emailController.text.trim().isEmpty || !RegExp(r'\S+@\S+\.\S+').hasMatch(emailController.text.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng nhập địa chỉ email hợp lệ.')));
       return;
     }
-
-    // Bắt đầu gửi
-    _isSending = true;
-    notifyListeners();
-
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('passwordResetEmailSent'.tr(context)),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        // Đợi 2 giây rồi đóng màn hình
-        await Future.delayed(const Duration(seconds: 2));
-        if (context.mounted && Navigator.canPop(context)) {
-          Navigator.pop(context);
-        }
-      }
-    } on FirebaseAuthException catch (e) {
-      String message = 'errorSendingEmail'.tr(context) + (e.message ?? "");
-      if (e.code == 'user-not-found') {
-        message = 'errorUserNotFound'.tr(context);
-      }
-      print('Lỗi gửi email reset: ${e.code}');
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
-        );
-      }
-    } catch (e) {
-      print('Lỗi không xác định khi gửi email: $e');
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('errorUnknown'.tr(context)),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
-    } finally {
-      _isSending = false;
-      notifyListeners();
+    
+    _setSending(true);
+    
+    EmailSender sender = EmailSender();
+    _generatedOtp = await sender.sendOtp(emailController.text.trim());
+    
+    if (_generatedOtp != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã gửi mã OTP! Vui lòng kiểm tra email.')));
+      _otpSent = true;
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gửi mã OTP thất bại. Vui lòng thử lại.')));
     }
+    
+    _setSending(false);
+  }
+
+  void verifyOtp(BuildContext context) {
+    if (otpController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng nhập mã OTP.')));
+      return;
+    }
+    
+    _setVerifying(true);
+    
+    // Using a short delay for UX
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (_generatedOtp != null && otpController.text.trim() == _generatedOtp) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xác thực thành công!')));
+        print("Xác thực OTP thành công!");
+        // TODO: Điều hướng đến trang tạo mật khẩu mới
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mã OTP không chính xác.')));
+      }
+      _setVerifying(false);
+    });
+  }
+
+  void goBackToEmailInput() {
+    _otpSent = false;
+    _generatedOtp = null;
+    otpController.clear();
+    notifyListeners();
   }
 
   @override
   void dispose() {
     emailController.dispose();
+    otpController.dispose();
     super.dispose();
   }
 }

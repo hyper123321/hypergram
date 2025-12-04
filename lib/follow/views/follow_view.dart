@@ -134,7 +134,7 @@ class _FollowPageState extends State<FollowPage> with TickerProviderStateMixin {
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.symmetric(vertical: 12),
               width: double.infinity,
-              decoration: BoxDecoration(color: colorScheme.surfaceVariant.withOpacity(0.7), borderRadius: BorderRadius.circular(30.0)),
+              decoration: BoxDecoration(color: colorScheme.surfaceVariant.withOpacity(0.7), borderRadius: BorderRadius.circular(12.0)),
               child: Center(child: Text("Tất cả người dùng", style: TextStyle(fontWeight: FontWeight.w600, color: colorScheme.onSurfaceVariant))),
             )
           else
@@ -171,13 +171,13 @@ class _FollowPageState extends State<FollowPage> with TickerProviderStateMixin {
   Widget _buildTabBar(BuildContext context, ColorScheme colorScheme, int followerCount, int followingCount, AppLocalizations localizations) {
     return Container(
       padding: const EdgeInsets.all(2.0),
-      decoration: BoxDecoration(color: colorScheme.surfaceVariant.withOpacity(0.7), borderRadius: BorderRadius.circular(30.0)),
+      decoration: BoxDecoration(color: colorScheme.surfaceVariant.withOpacity(0.7), borderRadius: BorderRadius.circular(12.0)),
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       height: 50,
       child: LayoutBuilder(builder: (context, constraints) {
         final double tabWidth = (constraints.maxWidth - 4.0) / 3;
         return Stack(children: [
-          AnimatedPositioned(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut, left: tabWidth * _tabController.index, top: 0, bottom: 0, child: Container(width: tabWidth, decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(30.0)))),
+          AnimatedPositioned(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut, left: tabWidth * _tabController.index, top: 0, bottom: 0, child: Container(width: tabWidth, decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(12.0)))),
           Row(children: [
             _buildAnimatedTabItem(context, localizations.translate('followersCount', {'count': followerCount.toString()}), 0),
             _buildAnimatedTabItem(context, localizations.translate('followingCount', {'count': followingCount.toString()}), 1),
@@ -307,8 +307,8 @@ class _FollowPageState extends State<FollowPage> with TickerProviderStateMixin {
             String senderName = '...';
             if (userSnapshot.hasData) { senderName = (userSnapshot.data!.data() as Map<String, dynamic>)['username'] ?? 'Ẩn danh'; }
             return ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(child: Text(senderName.isNotEmpty ? senderName[0] : '?')), title: Text(senderName), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              TextButton(onPressed: () => _controller.handleRequest(context, requestId, senderId, true), child: const Text('Xác nhận', style: TextStyle(fontWeight: FontWeight.bold))),
-              TextButton(onPressed: () => _controller.handleRequest(context, requestId, senderId, false), child: const Text('Hủy', style: TextStyle(color: Colors.grey))),
+              TextButton(onPressed: () => _controller.handleRequest(context, requestId, senderId, true), child: const Text('Xác nhận', style: TextStyle(fontWeight: FontWeight.bold)), style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)))),
+              TextButton(onPressed: () => _controller.handleRequest(context, requestId, senderId, false), child: const Text('Hủy', style: TextStyle(color: Colors.grey)), style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)))),
             ]));
           });
         }).toList()
@@ -352,30 +352,43 @@ class _UserFollowTileState extends State<_UserFollowTile> {
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     String buttonText = localizations.translate('follow');
-    if (amIFollowing) { buttonText = localizations.translate('unfollow'); } else if (widget.initialIsPrivate && isPending) { buttonText = 'Đã gửi yêu cầu'; }
-    final bool isInactiveState = amIFollowing || (widget.initialIsPrivate && isPending);
+    final isInactive = amIFollowing || (widget.initialIsPrivate && isPending);
+
+    if (amIFollowing) {
+      buttonText = localizations.translate('unfollow');
+    } else if (widget.initialIsPrivate && isPending) {
+      buttonText = 'Đã gửi yêu cầu';
+    }
 
     return InkWell(
-      // --- SỬA ĐIỀU HƯỚNG ĐẾN FollowProfilePage ---
       onTap: () {
         Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => FollowProfilePage(targetUserId: widget.targetUserId))
         );
       },
-      // -------------------------------------------
       child: Container(
         margin: const EdgeInsets.only(bottom: 8.0),
         decoration: BoxDecoration(color: widget.itemBackgroundColor, borderRadius: BorderRadius.circular(12.0)),
         child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
           leading: CircleAvatar(child: Text(widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?')),
-          title: Row(children: [Flexible(child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500))), if (widget.initialIsPrivate) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.lock_outline, size: 14, color: Colors.grey))]),
-          subtitle: (widget.subtitle != null && widget.subtitle!.isNotEmpty) ? Text(widget.subtitle!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null,
-          trailing: TextButton(
-            onPressed: _handlePress,
-            style: TextButton.styleFrom(backgroundColor: isInactiveState ? Theme.of(context).colorScheme.surfaceVariant : Theme.of(context).colorScheme.primary, foregroundColor: isInactiveState ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onPrimary),
-            child: Text(buttonText, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          title: Row(children: [Flexible(child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold))), if (widget.initialIsPrivate) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.lock_outline, size: 14, color: Colors.grey))]),
+          subtitle: (widget.subtitle != null && widget.subtitle!.isNotEmpty) ? Text(widget.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey.shade600)) : null,
+          trailing: SizedBox(
+            width: 110,
+            height: 36,
+            child: TextButton(
+              onPressed: _handlePress,
+              style: TextButton.styleFrom(
+                  backgroundColor: isInactive ? colorScheme.surfaceVariant : colorScheme.primary,
+                  foregroundColor: isInactive ? colorScheme.onSurfaceVariant : colorScheme.onPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0))
+              ),
+              child: Text(buttonText, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
           ),
         ),
       ),

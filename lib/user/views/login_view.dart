@@ -195,7 +195,7 @@ class _LoginViewState extends State<_LoginView> {
             Text('noAccount'.tr(context)),
             TextButton(
               onPressed: controller.isLoading ? null : () => controllerRead.navigateToRegister(context),
-              child: Text('register'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+              child: Text('register'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.primary)),
             ),
           ],
         ),
@@ -208,6 +208,7 @@ class _LoginViewState extends State<_LoginView> {
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode ? Colors.white.withOpacity(0.95) : Colors.white.withOpacity(0.05);
     final Color sheetItemColor = isLightMode ? Colors.grey[100]! : Colors.grey[850]!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
@@ -285,15 +286,25 @@ class _LoginViewState extends State<_LoginView> {
             ),
           ),
           const Divider(height: 32),
-          OutlinedButton(
+          ElevatedButton(
             onPressed: controller.isLoading ? null : () => controllerRead.unselectAccount(),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 50),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
             child: const Text("Đăng nhập bằng tài khoản khác"),
           ),
           const SizedBox(height: 16),
-          OutlinedButton(
+          ElevatedButton(
             onPressed: controller.isLoading ? null : () => controllerRead.navigateToRegister(context),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 50),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))),
             child: Text('registerAccount'.tr(context)),
           ),
         ],

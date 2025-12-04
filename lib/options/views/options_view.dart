@@ -50,7 +50,7 @@ class _OptionsPageState extends State<OptionsPage> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 1.0,
       ),
-      body: StreamBuilder<User?>(
+      body: StreamBuilder<User?>( 
         stream: _controller.authStateChanges,
         builder: (context, snapshot) {
           final bool isLoggedIn = snapshot.hasData;
@@ -80,20 +80,45 @@ class _OptionsPageState extends State<OptionsPage> {
                 onTap: () => _showThemeSheet(context, themeProvider),
               ),
 
-              // 3. ĐĂNG XUẤT / ĐĂNG NHẬP
+              // 3. TRỢ GIÚP
+              _buildOptionTile(
+                context,
+                icon: Icons.help_outline,
+                title: localizations.translate('help'),
+                itemBackgroundColor: itemBackgroundColor,
+                colorScheme: colorScheme,
+                onTap: () => _controller.navigateToHelp(context),
+              ),
+
+              // 4. VỀ ỨNG DỤNG
+              _buildOptionTile(
+                context,
+                icon: Icons.info_outline,
+                title: localizations.translate('about'),
+                itemBackgroundColor: itemBackgroundColor,
+                colorScheme: colorScheme,
+                onTap: () => _controller.navigateToAbout(context),
+              ),
+
+              // 5. LIÊN HỆ
+              _buildOptionTile(
+                context,
+                icon: Icons.contact_support_outlined,
+                title: localizations.translate('contact'),
+                itemBackgroundColor: itemBackgroundColor,
+                colorScheme: colorScheme,
+                onTap: () => _controller.navigateToContact(context),
+              ),
+
+              // 6. ĐĂNG XUẤT / ĐĂNG NHẬP
               if (isLoggedIn)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8.0),
-                  decoration: BoxDecoration(
-                    color: itemBackgroundColor,
-                    borderRadius: BorderRadius.circular(12.0),
-                  ),
-                  child: ListTile(
-                    leading: Icon(Icons.logout_outlined, color: colorScheme.error),
-                    title: Text(localizations.translate('logout'), style: TextStyle(color: colorScheme.error)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                    onTap: () => _showLogoutSheet(context),
-                  ),
+                _buildAuthTile(
+                  context,
+                  icon: Icons.logout_outlined,
+                  title: localizations.translate('logout'),
+                  color: colorScheme.error,
+                  itemBackgroundColor: itemBackgroundColor,
+                  onTap: () => _showLogoutSheet(context),
                 )
               else
                 Column(
@@ -135,16 +160,16 @@ class _OptionsPageState extends State<OptionsPage> {
       BuildContext context, {
         required IconData icon,
         required String title,
-        required String trailingText,
+        String? trailingText,
         required Color itemBackgroundColor,
         required ColorScheme colorScheme,
         required VoidCallback onTap,
       }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8.0),
+      margin: const EdgeInsets.only(bottom: 10.0),
       decoration: BoxDecoration(
         color: itemBackgroundColor,
-        borderRadius: BorderRadius.circular(12.0),
+        borderRadius: BorderRadius.circular(8.0),
       ),
       child: ListTile(
         leading: Icon(icon),
@@ -152,12 +177,13 @@ class _OptionsPageState extends State<OptionsPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(trailingText, style: TextStyle(color: colorScheme.onSurfaceVariant)),
+            if (trailingText != null)
+              Text(trailingText, style: TextStyle(color: colorScheme.onSurfaceVariant)),
             const SizedBox(width: 8),
             const Icon(Icons.arrow_forward_ios, size: 14),
           ],
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
         onTap: onTap,
       ),
     );
@@ -172,15 +198,15 @@ class _OptionsPageState extends State<OptionsPage> {
         required VoidCallback onTap,
       }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8.0),
+      margin: const EdgeInsets.only(bottom: 10.0),
       decoration: BoxDecoration(
         color: itemBackgroundColor,
-        borderRadius: BorderRadius.circular(12.0),
+        borderRadius: BorderRadius.circular(8.0),
       ),
       child: ListTile(
         leading: Icon(icon, color: color),
         title: Text(title, style: TextStyle(color: color)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
         onTap: onTap,
       ),
     );
@@ -231,7 +257,7 @@ class _OptionsPageState extends State<OptionsPage> {
         style: TextStyle(color: isSupported ? Theme.of(context).textTheme.bodyLarge?.color : Colors.grey),
       ),
       trailing: isSelected ? const Icon(Icons.check, color: Colors.blue) : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
       onTap: () {
         if (isSupported) {
           _controller.changeLanguage(context, langCode);
@@ -260,7 +286,7 @@ class _OptionsPageState extends State<OptionsPage> {
               _buildThemeTile(sheetContext, Icons.light_mode_outlined, 'lightTheme', ThemeMode.light, themeProvider),
               _buildThemeTile(sheetContext, Icons.dark_mode_outlined, 'darkTheme', ThemeMode.dark, themeProvider),
               _buildThemeTile(sheetContext, Icons.settings_suggest_outlined, 'systemTheme', ThemeMode.system, themeProvider),
-            ],
+            ].expand((widget) => [widget, const SizedBox(height: 10)]).toList()..removeLast(),
           ),
         );
       },
@@ -273,7 +299,7 @@ class _OptionsPageState extends State<OptionsPage> {
       leading: Icon(icon),
       title: Text(localizations.translate(titleKey)),
       trailing: provider.themeMode == mode ? const Icon(Icons.check, color: Colors.blue) : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
       onTap: () {
         _controller.changeTheme(context, mode);
         Navigator.pop(context);
@@ -302,6 +328,10 @@ class _OptionsPageState extends State<OptionsPage> {
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8.0),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         backgroundColor: colorScheme.primaryContainer,
                         foregroundColor: colorScheme.onPrimaryContainer,
@@ -314,6 +344,10 @@ class _OptionsPageState extends State<OptionsPage> {
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8.0),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         backgroundColor: colorScheme.error,
                         foregroundColor: colorScheme.onError,
@@ -323,11 +357,7 @@ class _OptionsPageState extends State<OptionsPage> {
                         try {
                           await _controller.signOut(context);
                         } catch (e) {
-                          if(mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(localizations.translate('logoutFailed'))),
-                            );
-                          }
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(localizations.translate('logoutFailed'))));
                         }
                       },
                       child: Text(localizations.translate('yes')),
@@ -344,68 +374,51 @@ class _OptionsPageState extends State<OptionsPage> {
 
   Future<void> _showNotSupportedSheet(BuildContext context) async {
     final localizations = AppLocalizations.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
-
     showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        return _buildSheetContainer(
-          sheetContext,
-          title: localizations.translate('languageNotSupported'),
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 48),
-              backgroundColor: colorScheme.primary,
-              foregroundColor: colorScheme.onPrimary,
-            ),
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(localizations.translate('ok')),
-          ),
-        );
-      },
-    );
-  }
-
-  // Widget chung cho Bottom Sheet để tránh lặp code
-  Widget _buildSheetContainer(BuildContext context, {required String title, required Widget child}) {
-    final mediaQuery = MediaQuery.of(context);
-    final screenWidth = mediaQuery.size.width;
-    final horizontalPadding = screenWidth * 0.03;
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-      child: Padding(
-        padding: EdgeInsets.only(left: horizontalPadding, right: horizontalPadding, bottom: (screenWidth * 0.03)),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        context: context,
+        builder: (BuildContext sheetContext) {
+          return _buildSheetContainer(
+            sheetContext,
+            title: localizations.translate('notification'),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 40, height: 4,
-                  margin: const EdgeInsets.only(bottom: 16.0),
-                  decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2.0)),
-                ),
-                Center(
-                  child: Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                Text(localizations.translate('languageNotSupportedMessage'), textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8.0),
+                    ),
                   ),
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: Text(localizations.translate('ok')),
                 ),
-                const SizedBox(height: 16),
-                child,
-                const SizedBox(height: 8.0),
               ],
             ),
-          ),
+          );
+        });
+  }
+
+  Widget _buildSheetContainer(BuildContext context, {required String title, required Widget child}) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+      child: Container(
+        margin: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16.0),
+        ),
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2.0))),
+            const SizedBox(height: 16),
+            Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            child,
+          ],
         ),
       ),
     );

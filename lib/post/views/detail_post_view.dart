@@ -113,9 +113,22 @@ class _DetailPostViewState extends State<_DetailPostView> {
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: commentDocs.length,
                         itemBuilder: (context, index) {
-                          return CommentTile(
-                            commentDoc: commentDocs[index],
-                            onReply: (username) => controllerRead.openCommentPopup(context, replyToUsername: username),
+                          final isLightMode = Theme.of(context).brightness == Brightness.light;
+                          final Color itemBackgroundColor = isLightMode
+                              ? Colors.white.withOpacity(0.95)
+                              : Colors.white.withOpacity(0.05);
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8.0),
+                            padding: const EdgeInsets.all(12.0),
+                            decoration: BoxDecoration(
+                              color: itemBackgroundColor,
+                              borderRadius: BorderRadius.circular(12.0),
+                            ),
+                            child: CommentTile(
+                              commentDoc: commentDocs[index],
+                              onReply: (username) => controllerRead.openCommentPopup(context, replyToUsername: username),
+                            ),
                           );
                         },
                       );

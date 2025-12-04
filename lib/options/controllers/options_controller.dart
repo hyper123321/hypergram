@@ -7,6 +7,9 @@ import '/services/theme/themeprovider.dart';
 import '/user/views/login_view.dart';
 import '/user/views/register_view.dart';
 import '/options/models/options_model.dart';
+import '/about/views/about_view.dart';
+import '/help/views/help_view.dart';
+import '/contact/views/contact_view.dart';
 
 class OptionsController {
 
@@ -52,6 +55,27 @@ class OptionsController {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const Register()),
+    );
+  }
+
+  void navigateToHelp(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const HelpView()),
+    );
+  }
+
+  void navigateToAbout(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AboutView()),
+    );
+  }
+
+  void navigateToContact(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ContactView()),
     );
   }
 

@@ -75,7 +75,7 @@ class _NhanTinPageState extends State<NhanTinPage> with TickerProviderStateMixin
       padding: const EdgeInsets.all(2.0),
       decoration: BoxDecoration(
         color: colorScheme.surfaceVariant.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(30.0),
+        borderRadius: BorderRadius.circular(12.0),
       ),
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       height: 50,
@@ -93,7 +93,7 @@ class _NhanTinPageState extends State<NhanTinPage> with TickerProviderStateMixin
                 width: tabWidth,
                 decoration: BoxDecoration(
                   color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(30.0),
+                  borderRadius: BorderRadius.circular(12.0),
                 ),
               ),
             ),
@@ -167,7 +167,7 @@ class _ChatsTab extends StatelessWidget {
     if (controller.currentUserId == null) {
       return const Center(child: Text("Vui lòng đăng nhập để xem tin nhắn."));
     }
-    
+
     final isLightMode = Theme.of(context).brightness == Brightness.light;
     final Color itemBackgroundColor = isLightMode
         ? Colors.white.withOpacity(0.95)
@@ -224,7 +224,7 @@ class _ChatsTab extends StatelessWidget {
               final Timestamp? timestamp = chat['timestamp'];
 
               if (peerId == null) return const SizedBox.shrink();
-              
+
               final bool hasUnread = unreadCount > 0 && !isSeen;
 
               return FutureBuilder<MessageUserModel?>(

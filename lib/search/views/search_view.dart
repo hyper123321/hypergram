@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '/services/localization/applocalizations.dart';
 import '/follow/views/follow_profile_view.dart';
 import '../controllers/search_controller.dart' as app_search;
+import '/post/views/detail_post_view.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({Key? key}) : super(key: key);
@@ -66,7 +67,7 @@ class _SearchViewBody extends StatelessWidget {
                 : null,
             filled: true,
             fillColor: searchBarColor,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(30.0), borderSide: BorderSide.none),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0), borderSide: BorderSide.none),
             contentPadding: const EdgeInsets.symmetric(vertical: 0.0, horizontal: 16.0),
             isDense: true,
           ),
@@ -87,7 +88,7 @@ class _SearchViewBody extends StatelessWidget {
 
                 indicator: BoxDecoration(
                   color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(20.0),
+                  borderRadius: BorderRadius.circular(12.0),
                 ),
                 indicatorSize: TabBarIndicatorSize.label,
 
@@ -336,8 +337,8 @@ class _AllTab extends StatelessWidget {
           Center(child: TextButton(onPressed: () => controllerRead.animateToTab(1), child: const Text('Xem thêm người dùng', style: TextStyle(fontSize: 15)))),
           const Divider(thickness: 1, color: Colors.grey),
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Bài đăng', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          StreamBuilder<QuerySnapshot>(
-            stream: controllerRead.searchPostsStream(query, limit: 10),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: controllerRead.searchPostsStream(query, limit: 10) as Stream<QuerySnapshot<Map<String, dynamic>>>?,
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
               final docs = snapshot.data!.docs;
@@ -345,7 +346,14 @@ class _AllTab extends StatelessWidget {
               return ListView.builder(
                 shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 itemCount: docs.length, padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemBuilder: (context, index) => _PostCard(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['content'] ?? '')),
+                itemBuilder: (context, index) {
+                  final postSnapshot = docs[index];
+                  return _PostCard(
+                    postSnapshot: postSnapshot,
+                    backgroundColor: itemColor,
+                    onTapCallback: () => controllerRead.addToHistory(postSnapshot.data()['content'] ?? ''),
+                  );
+                },
               );
             },
           ),
@@ -389,15 +397,22 @@ class _PostsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controllerRead = context.read<app_search.SearchController>();
-    return StreamBuilder<QuerySnapshot>(
-      stream: controllerRead.searchPostsStream(query, limit: 20),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: controllerRead.searchPostsStream(query, limit: 20) as Stream<QuerySnapshot<Map<String, dynamic>>>?,
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) return const Center(child: Text('Không tìm thấy.', style: TextStyle(fontSize: 16, color: Colors.grey)));
         return ListView.builder(
           padding: const EdgeInsets.all(16), itemCount: docs.length,
-          itemBuilder: (context, index) => _PostCard(docId: docs[index].id, data: docs[index].data() as Map<String, dynamic>, backgroundColor: itemColor, onTapCallback: () => controllerRead.addToHistory(docs[index]['content'] ?? '')),
+          itemBuilder: (context, index) {
+            final postSnapshot = docs[index];
+            return _PostCard(
+              postSnapshot: postSnapshot,
+              backgroundColor: itemColor,
+              onTapCallback: () => controllerRead.addToHistory(postSnapshot.data()['content'] ?? ''),
+            );
+          },
         );
       },
     );
@@ -463,34 +478,87 @@ class _UserListTile extends StatelessWidget {
         title: Text(data['username'] ?? 'No Name', style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitleOverride ?? data['email'] ?? ''),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-        onTap: onTapCallback,
+        onTap: () {
+          onTapCallback();
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => FollowProfilePage(targetUserId: docId),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
 class _PostCard extends StatelessWidget {
-  final String docId; final Map<String, dynamic> data; final Color backgroundColor; final VoidCallback onTapCallback;
-  const _PostCard({required this.docId, required this.data, required this.backgroundColor, required this.onTapCallback});
+  final DocumentSnapshot<Map<String, dynamic>> postSnapshot;
+  final Color backgroundColor;
+  final VoidCallback onTapCallback;
+
+  const _PostCard({
+    required this.postSnapshot,
+    required this.backgroundColor,
+    required this.onTapCallback,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final String ownerId = data['userId'] ?? '';
-    String? firstImage; if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) firstImage = (data['imageUrls'] as List)[0];
+    final data = postSnapshot.data()!;
+    String? firstImage;
+    if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
+      firstImage = (data['imageUrls'] as List)[0];
+    }
+
     void navigate() {
       onTapCallback();
-      if (ownerId.isNotEmpty) { Navigator.push(context, MaterialPageRoute(builder: (context) => FollowProfilePage(targetUserId: ownerId, focusPostId: docId))); }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DetailPostPage(postSnapshot: postSnapshot),
+        ),
+      );
     }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(color: backgroundColor, borderRadius: BorderRadius.circular(12.0)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(data['username'] ?? 'Người dùng', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: const Text('Đã đăng bài viết'), onTap: navigate),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text(data['content'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis)),
-        if (firstImage != null) GestureDetector(onTap: navigate, child: Container(margin: const EdgeInsets.only(top: 8), height: 200, width: double.infinity, child: ClipRRect(borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12.0)), child: CachedNetworkImage(imageUrl: firstImage, fit: BoxFit.cover, placeholder: (context, url) => Container(color: Colors.grey[200]), errorWidget: (context, url, error) => const Icon(Icons.error)))))
-        else const SizedBox(height: 8),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.person)),
+            title: Text(data['username'] ?? 'Người dùng', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: const Text('Đã đăng bài viết'),
+            onTap: navigate,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(data['content'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+          if (firstImage != null)
+            GestureDetector(
+              onTap: navigate,
+              child: Container(
+                margin: const EdgeInsets.only(top: 8),
+                height: 200,
+                width: double.infinity,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12.0)),
+                  child: CachedNetworkImage(
+                    imageUrl: firstImage,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(color: Colors.grey[200]),
+                    errorWidget: (context, url, error) => const Icon(Icons.error),
+                  ),
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 }
